@@ -1,0 +1,19 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+
+node_modules/
+frontend/dist/
+
+# BIRD data stays out of git; scripts/download_bird.py fetches it
+data/*
+!data/.gitkeep
+
+# Design tool working files
+.taste-skill/
+.hallmark/
+
+# Logs from local runs
+*.log

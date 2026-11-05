@@ -1,0 +1,412 @@
+[
+ {
+  "id": 1,
+  "db_id": "formula_1",
+  "question": "Which driver has won the most races?",
+  "events": [
+   {
+    "type": "step",
+    "step": {
+     "kind": "tool",
+     "tool": "run_sql",
+     "args": {
+      "sql": "SELECT d.forename, d.surname, COUNT(*) AS wins FROM results r JOIN drivers d ON r.driverId = d.driverId WHERE r.position = 1 GROUP BY r.driverId ORDER BY wins DESC LIMIT 5;"
+     },
+     "output": "5 rows\nforename | surname | wins\n\"Michael\" | \"Schumacher\" | 87\n\"Lewis\" | \"Hamilton\" | 58\n\"Alain\" | \"Prost\" | 51\n\"Sebastian\" | \"Vettel\" | 44\n\"Ayrton\" | \"Senna\" | 41"
+    }
+   },
+   {
+    "type": "step",
+    "step": {
+     "kind": "tool",
+     "tool": "submit_answer",
+     "args": {
+      "sql": "SELECT d.forename, d.surname FROM results r JOIN drivers d ON r.driverId = d.driverId WHERE r.position = 1 GROUP BY r.driverId ORDER BY COUNT(*) DESC LIMIT 1;"
+     },
+     "output": "1 rows\nforename | surname\n\"Michael\" | \"Schumacher\""
+    }
+   },
+   {
+    "type": "step",
+    "step": {
+     "kind": "verdict",
+     "answer": "Michael\u202fSchumacher has won the most races."
+    }
+   },
+   {
+    "type": "done",
+    "status": "answered",
+    "answer": "Michael\u202fSchumacher has won the most races.",
+    "sql": "SELECT d.forename, d.surname FROM results r JOIN drivers d ON r.driverId = d.driverId WHERE r.position = 1 GROUP BY r.driverId ORDER BY COUNT(*) DESC LIMIT 1;",
+    "columns": [
+     "forename",
+     "surname"
+    ],
+    "rows": [
+     [
+      "Michael",
+      "Schumacher"
+     ]
+    ],
+    "truncated": false
+   }
+  ]
+ },
+ {
+  "id": 2,
+  "db_id": "california_schools",
+  "question": "Which county has the most schools?",
+  "events": [
+   {
+    "type": "step",
+    "step": {
+     "kind": "tool",
+     "tool": "describe_table",
+     "args": {
+      "table": "schools"
+     },
+     "output": "CREATE TABLE \"schools\" (\n  \"CDSCode\" TEXT PRIMARY KEY,  -- e.g. '01100170000000', '01100170109835', '01100170112607' | CDSCode\n  \"NCESDist\" TEXT,  -- e.g. '0691051', '0600002', '0600003' | This field represents the 7-digit National Center for Educational Statistics (NCES) school district identification nu...\n  \"NCESSchool\" TEXT,  -- e.g. '10546', '10947', '12283' | This field represents the 5-digit NCES school identification number. The NCESSchool combined with the NCESDist form a...\n  \"StatusType\" TEXT,  -- e.g. 'Active', 'Closed', 'Merged' | This field identifies the status of the district.;"
+    }
+   },
+   {
+    "type": "step",
+    "step": {
+     "kind": "tool",
+     "tool": "run_sql",
+     "args": {
+      "sql": "SELECT County, COUNT(*) AS cnt FROM schools GROUP BY County ORDER BY cnt DESC LIMIT 5;"
+     },
+     "output": "5 rows\nCounty | cnt\n\"Los Angeles\" | 3636\n\"San Diego\" | 1139\n\"Orange\" | 886\n\"San Bernardino\" | 861\n\"Santa Clara\" | 780"
+    }
+   },
+   {
+    "type": "step",
+    "step": {
+     "kind": "tool",
+     "tool": "submit_answer",
+     "args": {
+      "sql": "SELECT County FROM schools GROUP BY County ORDER BY COUNT(*) DESC LIMIT 1"
+     },
+     "output": "1 rows\nCounty\n\"Los Angeles\""
+    }
+   },
+   {
+    "type": "step",
+    "step": {
+     "kind": "verdict",
+     "answer": "Los\u202fAngeles County has the most schools."
+    }
+   },
+   {
+    "type": "done",
+    "status": "answered",
+    "answer": "Los\u202fAngeles County has the most schools.",
+    "sql": "SELECT County FROM schools GROUP BY County ORDER BY COUNT(*) DESC LIMIT 1",
+    "columns": [
+     "County"
+    ],
+    "rows": [
+     [
+      "Los Angeles"
+     ]
+    ],
+    "truncated": false
+   }
+  ]
+ },
+ {
+  "id": 3,
+  "db_id": "student_club",
+  "question": "Which event had the most people attend?",
+  "events": [
+   {
+    "type": "step",
+    "step": {
+     "kind": "tool",
+     "tool": "run_sql",
+     "args": {
+      "sql": "SELECT e.event_name, COUNT(*) as cnt FROM event e JOIN attendance a ON e.event_id = a.link_to_event GROUP BY e.event_id ORDER BY cnt DESC LIMIT 5"
+     },
+     "output": "5 rows\nevent_name | cnt\n\"Registration\" | 30\n\"Yearly Kickoff\" | 30\n\"October Speaker\" | 29\n\"September Speaker\" | 27\n\"November Speaker\" | 27"
+    }
+   },
+   {
+    "type": "step",
+    "step": {
+     "kind": "tool",
+     "tool": "submit_answer",
+     "args": {
+      "sql": "SELECT e.event_name FROM event e JOIN attendance a ON e.event_id = a.link_to_event GROUP BY e.event_id ORDER BY COUNT(*) DESC LIMIT 1"
+     },
+     "output": "1 rows\nevent_name\n\"Registration\""
+    }
+   },
+   {
+    "type": "step",
+    "step": {
+     "kind": "verdict",
+     "answer": "The event with the most attendees was the Registration event."
+    }
+   },
+   {
+    "type": "done",
+    "status": "answered",
+    "answer": "The event with the most attendees was the Registration event.",
+    "sql": "SELECT e.event_name FROM event e JOIN attendance a ON e.event_id = a.link_to_event GROUP BY e.event_id ORDER BY COUNT(*) DESC LIMIT 1",
+    "columns": [
+     "event_name"
+    ],
+    "rows": [
+     [
+      "Registration"
+     ]
+    ],
+    "truncated": false
+   }
+  ]
+ },
+ {
+  "id": 4,
+  "db_id": "financial",
+  "question": "In which district did the female client born on 1976-01-29 open her account?",
+  "events": [
+   {
+    "type": "step",
+    "step": {
+     "kind": "tool",
+     "tool": "describe_table",
+     "args": {
+      "table": "client"
+     },
+     "output": "CREATE TABLE \"client\" (\n  \"client_id\" INTEGER PRIMARY KEY,  -- e.g. 1, 2, 3 | the unique number\n  \"gender\" TEXT,  -- e.g. 'F', 'M' | F\uff1afemale M\uff1amale\n  \"birth_date\" DATE,  -- e.g. '1970-12-13', '1945-02-04', '1940-10-09' | birth date\n  \"district_id\" INTEGER,  -- e.g. 18, 1, 5 | location of branch\n  FOREIGN KEY (\"district_id\") REFERENCES \"district\"(\"district_id\")\n);"
+    }
+   },
+   {
+    "type": "step",
+    "step": {
+     "kind": "tool",
+     "tool": "run_sql",
+     "args": {
+      "sql": "SELECT client_id, district_id FROM client WHERE gender='F' AND birth_date='1976-01-29'"
+     },
+     "output": "1 rows\nclient_id | district_id\n3339 | 31"
+    }
+   },
+   {
+    "type": "step",
+    "step": {
+     "kind": "tool",
+     "tool": "run_sql",
+     "args": {
+      "sql": "SELECT disp_id, account_id FROM disp WHERE client_id=3339"
+     },
+     "output": "1 rows\ndisp_id | account_id\n3339 | 2766"
+    }
+   },
+   {
+    "type": "step",
+    "step": {
+     "kind": "tool",
+     "tool": "run_sql",
+     "args": {
+      "sql": "SELECT district_id FROM account WHERE account_id=2766"
+     },
+     "output": "1 rows\ndistrict_id\n31"
+    }
+   },
+   {
+    "type": "step",
+    "step": {
+     "kind": "tool",
+     "tool": "submit_answer",
+     "args": {
+      "sql": "SELECT district_id FROM account WHERE account_id = (SELECT account_id FROM disp WHERE client_id = (SELECT client_id FROM client WHERE gender = 'F' AND birth_date = '1976-01-29'))"
+     },
+     "output": "1 rows\ndistrict_id\n31"
+    }
+   },
+   {
+    "type": "step",
+    "step": {
+     "kind": "verdict",
+     "answer": "She opened her account in district\u202f31."
+    }
+   },
+   {
+    "type": "done",
+    "status": "answered",
+    "answer": "She opened her account in district\u202f31.",
+    "sql": "SELECT district_id FROM account WHERE account_id = (SELECT account_id FROM disp WHERE client_id = (SELECT client_id FROM client WHERE gender = 'F' AND birth_date = '1976-01-29'))",
+    "columns": [
+     "district_id"
+    ],
+    "rows": [
+     [
+      31
+     ]
+    ],
+    "truncated": false
+   }
+  ]
+ },
+ {
+  "id": 5,
+  "db_id": "toxicology",
+  "question": "How many molecules are carcinogenic?",
+  "events": [
+   {
+    "type": "step",
+    "step": {
+     "kind": "tool",
+     "tool": "find_values",
+     "args": {
+      "column": "label",
+      "contains": "",
+      "table": "molecule"
+     },
+     "output": "Values in molecule.label: \"+\", \"-\""
+    }
+   },
+   {
+    "type": "step",
+    "step": {
+     "kind": "tool",
+     "tool": "run_sql",
+     "args": {
+      "sql": "SELECT COUNT(*) AS cnt FROM molecule WHERE label = '+'"
+     },
+     "output": "1 rows\ncnt\n152"
+    }
+   },
+   {
+    "type": "step",
+    "step": {
+     "kind": "tool",
+     "tool": "submit_answer",
+     "args": {
+      "sql": "SELECT COUNT(*) AS count FROM molecule WHERE label = '+'"
+     },
+     "output": "1 rows\ncount\n152"
+    }
+   },
+   {
+    "type": "step",
+    "step": {
+     "kind": "verdict",
+     "answer": "152 molecules are carcinogenic."
+    }
+   },
+   {
+    "type": "done",
+    "status": "answered",
+    "answer": "152 molecules are carcinogenic.",
+    "sql": "SELECT COUNT(*) AS count FROM molecule WHERE label = '+'",
+    "columns": [
+     "count"
+    ],
+    "rows": [
+     [
+      152
+     ]
+    ],
+    "truncated": false
+   }
+  ]
+ },
+ {
+  "id": 6,
+  "db_id": "card_games",
+  "question": "Which artist illustrated the most cards?",
+  "events": [
+   {
+    "type": "step",
+    "step": {
+     "kind": "tool",
+     "tool": "describe_table",
+     "args": {
+      "table": "cards"
+     },
+     "output": "CREATE TABLE \"cards\" (\n  \"id\" INTEGER PRIMARY KEY,  -- e.g. 41138, 1349, 23810\n  \"artist\" TEXT,  -- e.g. 'Pete Venters', 'Volkan Ba\u01f5a', 'Justin Sweet' | The name of the artist that illustrated the card art.\n  \"asciiName\" TEXT,  -- e.g. 'El-Hajjaj', 'Junun Efreet', 'Dandan' | The ASCII(opens new window) (Basic/128) code formatted card name with no special unicode characters.\n  \"availability\" TEXT,  -- e.g. 'mtgo,paper', 'paper', 'arena' | A list of the card's available printing types.; \"arena\", \"dreamcast\", \"mtgo\", \"paper\", \"shandalar\"\n  \"borderColor\" TEXT,  -- e.g. 'black', 'white', 'borderles"
+    }
+   },
+   {
+    "type": "step",
+    "step": {
+     "kind": "tool",
+     "tool": "run_sql",
+     "args": {
+      "sql": "SELECT artist, COUNT(*) AS cnt FROM cards WHERE artist IS NOT NULL GROUP BY artist ORDER BY cnt DESC LIMIT 5;"
+     },
+     "output": "5 rows\nartist | cnt\n\"John Avon\" | 1128\n\"Kev Walker\" | 997\n\"Dan Frazier\" | 682\n\"Mark Tedin\" | 674\n\"Greg Staples\" | 597"
+    }
+   },
+   {
+    "type": "step",
+    "step": {
+     "kind": "tool",
+     "tool": "submit_answer",
+     "args": {
+      "sql": "SELECT artist FROM cards WHERE artist IS NOT NULL GROUP BY artist ORDER BY COUNT(*) DESC LIMIT 1"
+     },
+     "output": "1 rows\nartist\n\"John Avon\""
+    }
+   },
+   {
+    "type": "step",
+    "step": {
+     "kind": "verdict",
+     "answer": "John Avon illustrated the most cards."
+    }
+   },
+   {
+    "type": "done",
+    "status": "answered",
+    "answer": "John Avon illustrated the most cards.",
+    "sql": "SELECT artist FROM cards WHERE artist IS NOT NULL GROUP BY artist ORDER BY COUNT(*) DESC LIMIT 1",
+    "columns": [
+     "artist"
+    ],
+    "rows": [
+     [
+      "John Avon"
+     ]
+    ],
+    "truncated": false
+   }
+  ]
+ },
+ {
+  "id": 7,
+  "db_id": "superhero",
+  "question": "What is Batman's favourite food?",
+  "events": [
+   {
+    "type": "step",
+    "step": {
+     "kind": "tool",
+     "tool": "give_up",
+     "args": {
+      "reason": "The database schema contains information about superheroes, attributes, powers, etc., but no table or column related to food preferences, so Batman's favourite food cannot be determined."
+     },
+     "output": "Case closed as unsolved."
+    }
+   },
+   {
+    "type": "step",
+    "step": {
+     "kind": "unsolved",
+     "reason": "The database schema contains information about superheroes, attributes, powers, etc., but no table or column related to food preferences, so Batman's favourite food cannot be determined."
+    }
+   },
+   {
+    "type": "done",
+    "status": "unsolved",
+    "answer": null,
+    "sql": null,
+    "columns": [],
+    "rows": [],
+    "truncated": false
+   }
+  ]
+ }
+]
