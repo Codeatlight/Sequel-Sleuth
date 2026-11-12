@@ -6,7 +6,7 @@ Ask a database a question in plain English. The agent finds the right tables, wr
 
 Accuracy is measured on the [BIRD Mini-Dev](https://github.com/bird-bench/mini_dev) benchmark: 500 real questions across 11 databases, scored by running the generated SQL and comparing its results with the correct query's.
 
-> Work in progress. The agent, the evaluation tool and the interface are built; the locked benchmark run is in progress.
+**Result: 55.0% execution accuracy on 400 held-out test questions**, using GPT-OSS 120B on Groq's free tier. See [Results](#results).
 
 ## Tech stack
 
@@ -28,7 +28,7 @@ It starts from a list of tables and columns, and then works in whatever order it
 
 ## Evaluation
 
-The 500 questions are split once (seed 42) into a **dev set of 98**, used for everyday comparisons, and a **locked test set of 402**, scored once at the end. Both keep the same mix of databases and difficulty. The split is in `backend/eval/splits.json`.
+The 500 questions are split once (seed 42) into a **dev set of 98**, used for everyday comparisons, and a **locked test set of 402 entries**, scored once at the end. BIRD Mini-Dev lists questions 137 and 138 twice, so the test set holds 400 distinct questions, and each is scored once. Both keep the same mix of databases and difficulty. The split is in `backend/eval/splits.json`.
 
 Three set-ups are compared, to show what each step up adds:
 
@@ -48,6 +48,36 @@ python -m eval.run_eval --split test --modes agent --final   # once per mode
 Every model reply is cached, and results are saved one question at a time. If Groq's daily limit stops a run, the same command continues it later. Each mode can be scored on the test split only once; a finished mode refuses a second run.
 
 By default the agent sees BIRD's evidence hints, the standard BIRD setting. `--no-hint` hides them, which is closer to how a real user asks.
+
+## Results
+
+The agent was scored once on the locked test set (5–12 November 2026), with GPT-OSS 120B on Groq's free tier, low reasoning effort and BIRD's evidence hints. Nothing in the agent was changed while the run was in progress.
+
+| Measure | Result |
+|---|---|
+| Execution accuracy (400 questions) | **55.0%** |
+| Simple / moderate / challenging | 65.8% / 55.0% / 39.8% |
+| Closed as unsolved instead of guessing | 10.2% |
+| Accuracy when it did answer | 61.3% |
+| Average SQL queries run per question (trial and final) | 2.86 |
+
+By database:
+
+| Database | Questions | Accuracy |
+|---|---|---|
+| superhero | 42 | 83.3% |
+| codebase_community | 39 | 69.2% |
+| student_club | 39 | 64.1% |
+| european_football_2 | 41 | 61.0% |
+| card_games | 41 | 58.5% |
+| thrombosis_prediction | 41 | 58.5% |
+| toxicology | 32 | 46.9% |
+| california_schools | 24 | 41.7% |
+| formula_1 | 53 | 37.7% |
+| financial | 24 | 33.3% |
+| debit_card_specializing | 24 | 29.2% |
+
+Only the agent was scored on the test set, to stay within the free tier. The baseline and pipeline modes can be scored with the same command. The per-question records, including every step and query, are in `reports/eval/`.
 
 ## The interface
 
