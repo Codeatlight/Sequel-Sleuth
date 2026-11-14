@@ -10,7 +10,7 @@ from app import db
 from app.agent import schema
 from app.agent.graph import extract_sql, parse_tables
 from app.agent.investigate import investigate, investigate_stream
-from app.agent.tool_agent import MAX_TOOL_CALLS
+from app.agent.tool_agent import MAX_TOOL_CALLS, sql_in_text
 from app.agent.tools import run_tool
 
 
@@ -22,6 +22,7 @@ class ScriptedLLM:
     def __init__(self, *replies):
         self.replies = list(replies)
         self.requests: list = []
+        self.tools: list = []
 
     def complete(self, system: str, user: str) -> str:
         self.requests.append((system, user))
@@ -29,6 +30,7 @@ class ScriptedLLM:
 
     def chat(self, messages, tools=None) -> AIMessage:
         self.requests.append(messages)
+        self.tools.append(tools)
         return self._next()
 
     def _next(self) -> AIMessage:
@@ -142,10 +144,44 @@ def test_agent_can_give_up():
 
 
 def test_agent_stops_when_out_of_tool_calls():
+    # The extra reply is the final turn, where the model still doesn't hand in a query
     llm = ScriptedLLM(*[call("describe_table", table="orders") for _ in range(MAX_TOOL_CALLS + 1)])
     state = investigate("Anything?", "shop", llm)
     assert state["status"] == "unsolved"
     assert "tool calls" in state["steps"][-1]["reason"]
+    assert len(llm.requests) == MAX_TOOL_CALLS + 1
+
+
+def test_agent_out_of_calls_hands_in_its_tested_query():
+    llm = ScriptedLLM(
+        *[call("run_sql", sql="SELECT COUNT(*) FROM orders") for _ in range(MAX_TOOL_CALLS)],
+        call("submit_answer", sql="SELECT COUNT(*) FROM orders"),
+        "3 orders.",
+    )
+    state = investigate("How many orders?", "shop", llm)
+    assert state["status"] == "answered" and state["rows"] == [[3]]
+    # The final turn offers only the two closing tools
+    assert "out of investigation steps" in llm.requests[MAX_TOOL_CALLS][-1].content
+    assert [t.__name__ for t in llm.tools[MAX_TOOL_CALLS]] == ["submit_answer", "give_up"]
+
+
+def test_agent_that_stops_early_gets_a_final_turn():
+    llm = ScriptedLLM("I think it's Asha.", "Still Asha.", call("submit_answer", sql="SELECT name FROM customers WHERE id = 1"), "Asha.")
+    state = investigate("Who spent most?", "shop", llm)
+    assert state["status"] == "answered" and state["rows"] == [["Asha"]]
+
+
+def test_final_turn_can_still_give_up():
+    llm = ScriptedLLM("Not sure.", "Still not sure.", call("give_up", reason="No spending data."))
+    state = investigate("Who spent most?", "shop", llm)
+    assert state["status"] == "unsolved"
+    assert state["steps"][-1] == {"kind": "unsolved", "reason": "No spending data."}
+
+
+def test_final_turn_with_a_failing_query_stays_unsolved():
+    llm = ScriptedLLM("Hmm.", "Hmm.", call("submit_answer", sql="SELECT nope FROM customers"))
+    state = investigate("Who spent most?", "shop", llm)
+    assert state["status"] == "unsolved" and state["sql"] is None
 
 
 def test_agent_accepts_a_query_written_as_text():
@@ -154,8 +190,23 @@ def test_agent_accepts_a_query_written_as_text():
     assert state["status"] == "answered" and state["rows"] == [[3]]
 
 
+def test_agent_accepts_a_tool_call_written_as_text():
+    # GPT-OSS often writes the call out as JSON text instead of making it
+    reply = json.dumps({"submit_answer": {"sql": "SELECT COUNT(*) FROM orders;"}}, indent=2)
+    llm = ScriptedLLM(reply, "3 orders.")
+    state = investigate("How many orders?", "shop", llm)
+    assert state["status"] == "answered" and state["rows"] == [[3]]
+    assert state["sql"] == "SELECT COUNT(*) FROM orders"
+
+
+def test_sql_in_text_ignores_text_that_is_not_a_query():
+    assert sql_in_text('{"give_up": {"reason": "no data"}}') is None
+    assert sql_in_text("I think the answer is Asha.") is None
+    assert sql_in_text("\n".join(["```sql", "SELECT 1", "```"])) == "SELECT 1"
+
+
 def test_agent_gets_one_reminder_to_use_tools():
-    llm = ScriptedLLM("I think it's Asha.", "Still Asha.")
+    llm = ScriptedLLM("I think it's Asha.", "Still Asha.", "Asha, as I said.")
     state = investigate("Who spent most?", "shop", llm)
     assert state["status"] == "unsolved"
     assert "Use a tool" in llm.requests[1][-1].content

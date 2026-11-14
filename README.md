@@ -24,7 +24,7 @@ The agent is a LangGraph loop in which the model decides what to do next. It has
 | `submit_answer` | Hands in the final query |
 | `give_up` | Closes the case as unsolved when the data can't answer the question |
 
-It starts from a list of tables and columns, and then works in whatever order it chooses, for up to 10 tool calls. Errors from tools come back to it as text, so it can read them and adjust. A submitted query that runs is explained in plain English; a case it gives up on, or runs out of calls on, is marked "unsolved" instead of guessed.
+It starts from a list of tables and columns, and then works in whatever order it chooses, for up to 10 tool calls. Errors from tools come back to it as text, so it can read them and adjust. A submitted query that runs is explained in plain English. An agent that runs out of calls, or stops without submitting, gets one final turn to hand in its best tested query or give up. A case that still has no query is marked "unsolved".
 
 ## Evaluation
 
@@ -57,7 +57,7 @@ The agent was scored once on the locked test set (5–12 November 2026), with GP
 |---|---|
 | Execution accuracy (400 questions) | **55.0%** |
 | Simple / moderate / challenging | 65.8% / 55.0% / 39.8% |
-| Closed as unsolved instead of guessing | 10.2% |
+| Ended unsolved, with no query submitted | 10.2% |
 | Accuracy when it did answer | 61.3% |
 | Average SQL queries run per question (trial and final) | 2.86 |
 
@@ -76,6 +76,8 @@ By database:
 | formula_1 | 53 | 37.7% |
 | financial | 24 | 33.3% |
 | debit_card_specializing | 24 | 29.2% |
+
+Of the 41 unsolved cases, 36 were the agent getting stuck, not a decision that the data couldn't answer: in 24 the model stopped without submitting a query, and in 12 it used all 10 tool calls. About 41 of the 139 wrong answers returned a different number of columns from the reference query, such as a name where an ID was expected. The final turn and the output rules in the agent's prompt were added after this run to address both; the test score above is from before those changes and stays as the locked result.
 
 Only the agent was scored on the test set, to stay within the free tier. The baseline and pipeline modes can be scored with the same command. The per-question records, including every step and query, are in `reports/eval/`.
 

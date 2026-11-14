@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     # Low keeps each question within the free tier's daily token budget.
     reasoning_effort: str = "low"
 
+    # Key for the second model the agent is compared on (Google Gemini)
+    gemini_api_key: str = ""
+
     # Folder holding one sub-folder per database: <db_id>/<db_id>.sqlite
     databases_dir: Path = PROJECT_ROOT / "data" / "bird" / "dev_databases"
 
