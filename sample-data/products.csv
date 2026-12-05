@@ -1,0 +1,16 @@
+product_id,product_name,category,price_inr
+1,"Masala chai, 250 g",Tea,180
+2,"Darjeeling tea, 100 g",Tea,420
+3,"Green tea, 25 bags",Tea,250
+4,"Filter coffee, 500 g",Coffee,520
+5,Cold brew pack,Coffee,390
+6,Coffee mug,Kitchen,299
+7,Steel tumbler set,Kitchen,649
+8,Copper kettle,Kitchen,1899
+9,"Cardamom, 100 g",Spices,310
+10,"Saffron, 1 g",Spices,360
+11,"Turmeric, 200 g",Spices,95
+12,"Honey, 500 g",Pantry,340
+13,"Jaggery, 1 kg",Pantry,120
+14,"Almonds, 500 g",Pantry,610
+15,Gift hamper,Gifts,2499
