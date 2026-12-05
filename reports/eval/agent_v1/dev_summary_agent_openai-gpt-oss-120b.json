@@ -1,0 +1,16 @@
+{
+  "model": "openai/gpt-oss-120b",
+  "hints": true,
+  "modes": {
+    "agent": {
+      "questions": 98,
+      "accuracy": 48.0,
+      "accuracy_simple": 64.5,
+      "accuracy_moderate": 43.8,
+      "accuracy_challenging": 31.6,
+      "unsolved_pct": 11.2,
+      "accuracy_when_answered": 54.0,
+      "avg_attempts": 2.95
+    }
+  }
+}
