@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>SEQUEL Sleuth</title>
+  <!-- Vermilion ground, a cream magnifying glass, and halftone dots in the lens: the theme's one ink, one paper, one screen -->
+  <rect width="64" height="64" rx="10" fill="#c63a1f"/>
+  <g fill="#2e1b14">
+    <circle cx="21" cy="21" r="2.6"/>
+    <circle cx="29" cy="21" r="2.6"/>
+    <circle cx="21" cy="29" r="2.6"/>
+    <circle cx="29" cy="29" r="2.6"/>
+  </g>
+  <circle cx="25" cy="25" r="14" fill="none" stroke="#faf1da" stroke-width="6"/>
+  <path d="M35.5 35.5 L51 51" stroke="#faf1da" stroke-width="9" stroke-linecap="round"/>
+</svg>

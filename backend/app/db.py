@@ -74,6 +74,40 @@ def run_query(
     return QueryResult(columns, [list(r) for r in rows[:max_rows]], len(rows) > max_rows)
 
 
+MAX_BROWSE_ROWS = 100
+MAX_BROWSE_CELL_CHARS = 200
+
+
+def _browse_cell(value):
+    if isinstance(value, bytes):
+        return f"<binary, {len(value)} bytes>"
+    if isinstance(value, str) and len(value) > MAX_BROWSE_CELL_CHARS:
+        return value[: MAX_BROWSE_CELL_CHARS - 1] + "…"
+    return value
+
+
+def table_rows(db_id: str, table: str, offset: int = 0, limit: int = 50) -> dict:
+    """One page of a table's rows, so people can check the agent's answers against the data."""
+    names = {t["table"].lower(): t["table"] for t in describe_schema(db_id)}
+    name = names.get(table.lower())
+    if name is None:
+        raise KeyError(f"No table named {table!r}.")
+    limit = max(1, min(limit, MAX_BROWSE_ROWS))
+    offset = max(0, offset)
+    quoted = '"' + name.replace('"', '""') + '"'
+    conn = connect_read_only(database_path(db_id))
+    deadline = time.monotonic() + settings.query_timeout_s
+    conn.set_progress_handler(lambda: int(time.monotonic() > deadline), 10_000)
+    try:
+        total = conn.execute(f"SELECT COUNT(*) FROM {quoted}").fetchone()[0]
+        cursor = conn.execute(f"SELECT * FROM {quoted} LIMIT ? OFFSET ?", (limit, offset))
+        columns = [c[0] for c in cursor.description or []]
+        rows = [[_browse_cell(v) for v in row] for row in cursor.fetchall()]
+    finally:
+        conn.close()
+    return {"table": name, "columns": columns, "rows": rows, "offset": offset, "total": total}
+
+
 def describe_schema(db_id: str) -> list[dict]:
     """Tables with their columns, types and keys, for the UI and the agent."""
     conn = connect_read_only(database_path(db_id))

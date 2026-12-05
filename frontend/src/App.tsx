@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Footer } from './components/About'
 import { Home } from './components/Home'
 import { Investigate } from './components/Investigate'
+import { useReveal } from './motion'
 
 // Two pages, chosen by the address: "#/investigate" is the tool, anything else is the home page.
 // Plain anchors such as "#how" stay on the home page and scroll to their section.
@@ -34,6 +35,8 @@ export default function App() {
     else window.scrollTo(0, 0)
   }, [route])
 
+  useReveal(route)
+
   const onTool = route.page === 'investigate'
 
   return (
@@ -53,7 +56,9 @@ export default function App() {
         </div>
       </header>
 
-      <main id="top">{onTool ? <Investigate key={route.db ?? ''} initialDb={route.db} /> : <Home />}</main>
+      <main id="top" key={route.page} className="page-in">
+        {onTool ? <Investigate key={route.db ?? ''} initialDb={route.db} /> : <Home />}
+      </main>
       <Footer />
     </>
   )

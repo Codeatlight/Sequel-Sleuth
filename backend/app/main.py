@@ -1,4 +1,5 @@
 import json
+import sqlite3
 import threading
 from datetime import date
 from functools import lru_cache
@@ -95,6 +96,19 @@ def schema(db_id: str) -> list[dict]:
         return db.describe_schema(db_id)
     except FileNotFoundError as err:
         raise HTTPException(status_code=404, detail=str(err)) from err
+
+
+@app.get("/api/databases/{db_id}/tables/{table}/rows")
+def table_rows(db_id: str, table: str, offset: int = 0, limit: int = 50) -> dict:
+    """A page of a table's rows, for checking answers against the data itself."""
+    if not _known_database(db_id):
+        raise HTTPException(status_code=404, detail=f"Unknown database: {db_id}")
+    try:
+        return db.table_rows(db_id, table, offset, limit)
+    except KeyError as err:
+        raise HTTPException(status_code=404, detail=str(err.args[0])) from err
+    except sqlite3.OperationalError as err:
+        raise HTTPException(status_code=504, detail="This table took too long to read.") from err
 
 
 @app.post("/api/uploads")

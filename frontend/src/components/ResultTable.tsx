@@ -6,14 +6,22 @@ function cell(value: unknown): string {
   return String(value)
 }
 
-export function ResultTable({ columns, rows, truncated }: { columns: string[]; rows: unknown[][]; truncated: boolean }) {
-  if (rows.length === 0) return <p className="muted">The query returned no rows.</p>
+interface Props {
+  columns: string[]
+  rows: unknown[][]
+  truncated: boolean
+  label?: string
+  empty?: string
+}
+
+export function ResultTable({ columns, rows, truncated, label = 'Query result', empty = 'The query returned no rows.' }: Props) {
+  if (rows.length === 0) return <p className="muted">{empty}</p>
   // A column is numeric when every value in it is a number or empty
   const numeric = columns.map((_, i) => rows.every((r) => r[i] === null || typeof r[i] === 'number'))
   const shown = rows.slice(0, SHOWN_ROWS)
   const more = rows.length > shown.length || truncated
   return (
-    <div className="table-wrap" tabIndex={0} role="region" aria-label="Query result">
+    <div className="table-wrap" tabIndex={0} role="region" aria-label={label}>
       <table className="result">
         <thead>
           <tr>

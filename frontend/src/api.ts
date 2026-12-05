@@ -45,6 +45,21 @@ async function getJson<T>(url: string): Promise<T> {
 
 export const fetchDatabases = () => getJson<string[]>('/api/databases')
 export const fetchSchema = (dbId: string) => getJson<TableSchema[]>(`/api/databases/${encodeURIComponent(dbId)}/schema`)
+export interface RowsPage {
+  table: string
+  columns: string[]
+  rows: unknown[][]
+  offset: number
+  total: number
+}
+
+export async function fetchRows(dbId: string, table: string, offset: number, limit: number): Promise<RowsPage> {
+  const url = `/api/databases/${encodeURIComponent(dbId)}/tables/${encodeURIComponent(table)}/rows?offset=${offset}&limit=${limit}`
+  const response = await fetch(url)
+  if (!response.ok) throw new Error(await detail(response))
+  return response.json() as Promise<RowsPage>
+}
+
 export const fetchExamples = () => getJson<ExampleSummary[]>('/api/examples')
 export const fetchExample = (id: number) =>
   getJson<ExampleSummary & { events: CaseEvent[] }>(`/api/examples/${id}`)

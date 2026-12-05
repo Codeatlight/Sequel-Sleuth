@@ -6,6 +6,7 @@ import {
 import { nameUpload } from '../labels'
 import { CaseFile, type Case } from './CaseFile'
 import { CaseForm } from './CaseForm'
+import { TableBrowser } from './TableBrowser'
 
 // Pause between clues when replaying a saved case, so it reads like the live agent
 const REPLAY_STEP_MS = 650
@@ -38,6 +39,12 @@ export function Investigate({ initialDb }: { initialDb: string | null }) {
   const [running, setRunning] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [upload, setUpload] = useState<Upload | null>(null)
+  const [browseTable, setBrowseTable] = useState<string | null>(null)
+
+  function browse(table: string) {
+    setBrowseTable(table)
+    requestAnimationFrame(() => document.getElementById('data')?.scrollIntoView({ block: 'start' }))
+  }
   const abort = useRef<AbortController | null>(null)
   const caseRef = useRef<HTMLDivElement>(null)
 
@@ -140,7 +147,7 @@ export function Investigate({ initialDb }: { initialDb: string | null }) {
 
   return (
     <>
-      <section className="intro container">
+      <section className="intro container" data-reveal-group>
         <h1>Investigate a database</h1>
         <p className="lead">
           Pick one of 11 databases, or bring your own, and ask in plain English. Each step the agent takes is filed as a
@@ -166,11 +173,14 @@ export function Investigate({ initialDb }: { initialDb: string | null }) {
           upload={upload}
           onUploaded={uploaded}
           onRemoveUpload={removeUpload}
+          onBrowse={browse}
         />
         <div ref={caseRef} className="workspace__case">
           <CaseFile current={current} running={running} />
         </div>
       </div>
+
+      {dbId && <TableBrowser key={dbId} dbId={dbId} table={browseTable} onTableChange={setBrowseTable} />}
     </>
   )
 }

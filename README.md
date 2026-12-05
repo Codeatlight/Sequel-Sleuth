@@ -87,6 +87,8 @@ Each question opens a case file. The agent's steps appear one by one as clues wh
 
 The home page introduces the project and its results; the tool itself is on a second page (`#/investigate`).
 
+Below the case file, **Look at the data** shows any table of the chosen database 50 rows at a time, so an answer can be checked against the rows themselves. Clicking a table name in the table list opens it there. It reads through the same read-only connection, with the same 5-second limit.
+
 The solved cases on the page are real agent runs saved by `scripts/record_examples.py`. Replaying them costs no model requests, so the demo keeps working when the free daily limit is used up. Each visitor can also ask 5 new questions a day.
 
 ## Your own data
@@ -99,6 +101,8 @@ Visitors can also question their own data. They upload one SQLite file, or CSV a
 | Privacy | Each upload gets an unguessable id, so only the person who uploaded it can query it |
 | Lifetime | Deleted after one hour, or straight away with "Delete it now" |
 | Uploads | 10 per visitor per day, and 50 kept at once on the server |
+
+To try it, run `python scripts/make_sample_data.py`: it writes a small, made-up shop dataset to `sample-data/` (three CSV files and the same tables as one Excel file) and `sample-data/questions.md`, eight questions with their correct answers and the SQL behind them.
 
 The same read-only guards apply to uploads. Uploaded data has no column notes like BIRD's, so clear column names and the optional hint matter more. The code is in `backend/app/uploads.py`, and the limits are settings in `backend/app/config.py`.
 
@@ -181,7 +185,9 @@ SEQUEL-Sleuth/
 ├── frontend/              React + TypeScript interface
 ├── scripts/
 │   ├── download_bird.py   Fetches the benchmark data
-│   └── record_examples.py Saves real agent runs for the demo
+│   ├── record_examples.py Saves real agent runs for the demo
+│   └── make_sample_data.py Made-up shop data for trying uploads
+├── sample-data/           The files it makes, with questions and answers
 ├── data/                  Downloaded data and the model cache, not committed
 ├── reports/eval/          Evaluation results
 ├── docs/

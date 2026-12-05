@@ -95,7 +95,29 @@ h1, h2, h3 { font-weight: var(--display-weight); line-height: 1.08; }
 .schema summary { cursor: pointer; font-weight: 700; padding-block: var(--space-2xs); }
 .schema summary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .schema__list { list-style: none; margin: var(--space-sm) 0 0; padding: 0; display: grid; gap: var(--space-sm); max-height: 420px; overflow-y: auto; }
-.schema__table { display: block; font-weight: 700; font-size: var(--text-sm); }
+.schema__table {
+  display: block; padding: 0; border: 0; background: none; color: var(--color-ink); cursor: pointer; text-align: left;
+  font: 700 var(--text-sm) var(--font-body); text-decoration: underline; text-decoration-color: var(--color-accent); text-underline-offset: 0.2em;
+}
+.schema__table:hover { color: var(--color-accent-deep); }
+.schema__table:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+/* ---------- Table browser ---------- */
+
+.browser { display: grid; gap: var(--space-lg); padding-block: var(--space-2xl) var(--space-3xl); border-top: var(--rule-bar) solid var(--color-ink); scroll-margin-top: var(--space-lg); }
+.browser__head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--space-lg); }
+.browser__intro { display: grid; gap: var(--space-xs); }
+.browser__intro h2 { font-size: var(--text-3xl); }
+.browser__intro p { color: var(--color-ink-2); max-width: 60ch; }
+.browser__pick { min-width: min(100%, 280px); }
+.browser__rows { display: grid; gap: var(--space-sm); transition: opacity var(--dur-short) var(--ease-out); }
+.browser__rows--loading { opacity: 0.55; }
+.browser .table-wrap { max-height: 560px; overflow: auto; }
+.browser .result th { position: sticky; top: 0; background: var(--color-paper); }
+.browser .result td { max-width: 32ch; overflow-wrap: anywhere; }
+.browser .result .num { white-space: nowrap; overflow-wrap: normal; }
+.pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-md); }
+.pager__buttons { display: flex; gap: var(--space-lg); }
 .schema__cols { display: block; font-size: var(--text-sm); color: var(--color-ink-2); overflow-wrap: anywhere; }
 
 /* ---------- The case file ---------- */
@@ -245,6 +267,52 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 
 @keyframes file-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes pulse { from { opacity: 0.25; } to { opacity: 1; } }
+@keyframes page-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+/* A rubber stamp coming down on the file: large and light, then pressed flat */
+@keyframes stamp-in {
+  0% { opacity: 0; transform: rotate(-7deg) scale(1.9); }
+  60% { opacity: 1; transform: rotate(-5deg) scale(0.94); }
+  100% { opacity: 1; transform: rotate(-5deg) scale(1); }
+}
+@keyframes dots-drift { to { background-position: var(--halftone-size) calc(var(--halftone-size) * -1); } }
+
+.page-in { animation: page-in var(--dur-long) var(--ease-out) both; }
+
+/* Scroll entrances: hidden only once script has added .motion (see motion.ts) */
+.motion [data-reveal] { transition: opacity 640ms var(--ease-out), transform 640ms var(--ease-out); transition-delay: calc(var(--i, 0) * 80ms); }
+.motion [data-reveal]:not(.is-in) { opacity: 0; transform: translateY(24px); }
+
+/* The stamp on a verdict */
+.verdict { position: relative; }
+.stamp {
+  position: absolute; top: calc(var(--space-md) * -1); right: var(--space-md);
+  font: 400 var(--text-md) / 1 var(--font-display); color: var(--color-accent); background: var(--color-paper);
+  border: var(--rule-bar) solid var(--color-accent); padding: var(--space-2xs) var(--space-sm);
+  transform: rotate(-5deg); pointer-events: none;
+}
+.case .verdict .stamp { animation: stamp-in 520ms var(--ease-out) 260ms both; }
+
+/* The solved case on the home page plays out once it is on screen */
+.motion .sample .clue, .motion .sample .verdict, .motion .sample .stamp { opacity: 0; }
+.motion .sample.is-in .clue { animation: file-in var(--dur-long) var(--ease-out) both; }
+.motion .sample.is-in .clue:nth-child(1) { animation-delay: 450ms; }
+.motion .sample.is-in .clue:nth-child(2) { animation-delay: 800ms; }
+.motion .sample.is-in .verdict { animation: file-in var(--dur-long) var(--ease-out) 1150ms both; }
+.motion .sample.is-in .stamp { animation: stamp-in 520ms var(--ease-out) 1700ms both; }
+
+/* Hover and press */
+.btn { transition: background-color var(--dur-short) var(--ease-out), transform var(--dur-micro) var(--ease-out); }
+.btn:hover:not(:disabled) { transform: translateY(-2px); }
+.btn:active:not(:disabled) { transform: translateY(1px); }
+.dbs__name { transition: transform var(--dur-short) var(--ease-out), color var(--dur-micro) var(--ease-out); }
+.dbs__item:hover .dbs__name, .dbs__item:focus-visible .dbs__name { transform: translateX(6px); }
+.limits__row { transition: transform var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out); }
+.limits__row:hover { transform: translateY(-4px); background: var(--color-paper-3); }
+.example { transition: background-color var(--dur-micro) var(--ease-out), padding-left var(--dur-short) var(--ease-out); }
+.example:hover:not(:disabled) { padding-left: var(--space-xs); }
+
+/* The closing band's dots drift slowly, like a screen print still on the press */
+.close.halftone::before { animation: dots-drift 6s linear infinite; }
 
 /* ---------- Narrow screens ---------- */
 

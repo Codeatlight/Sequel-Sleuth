@@ -9,7 +9,7 @@ const TOOLS: [string, string][] = [
 export function HowItWorks() {
   return (
     <section id="how" className="how container" aria-labelledby="how-title">
-      <div className="how__intro">
+      <div className="how__intro" data-reveal-group>
         <h2 id="how-title">How the agent works</h2>
         <p>
           The agent starts with a list of the database’s tables. From there it decides which of its five tools to use,
@@ -22,7 +22,7 @@ export function HowItWorks() {
           402 questions that is scored once.
         </p>
       </div>
-      <dl className="tools ruled">
+      <dl className="tools ruled" data-reveal-group>
         {TOOLS.map(([name, what]) => (
           <div key={name} className="tools__row">
             <dt>{name}</dt>

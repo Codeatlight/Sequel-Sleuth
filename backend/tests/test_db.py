@@ -24,6 +24,36 @@ def databases(tmp_path, monkeypatch):
     return tmp_path
 
 
+def test_browses_a_table_page_by_page(databases):
+    page = db.table_rows("shop", "ORDERS", offset=1, limit=1)
+    assert page == {"table": "orders", "columns": ["id", "customer_id", "total"], "rows": [[2, 1, 100.0]],
+                    "offset": 1, "total": 3}
+
+
+def test_browsing_caps_the_page_size_and_rejects_unknown_tables(databases):
+    assert len(db.table_rows("shop", "orders", limit=10_000)["rows"]) == 3
+    with pytest.raises(KeyError):
+        db.table_rows("shop", 'orders"; DROP TABLE orders; --')
+
+
+def test_browsing_shortens_long_text(databases, monkeypatch):
+    monkeypatch.setattr(db, "MAX_BROWSE_CELL_CHARS", 3)
+    assert db.table_rows("shop", "customers")["rows"][0] == [1, "As…"]
+
+
+def test_api_browses_rows(databases):
+    from fastapi.testclient import TestClient
+
+    from app import main
+
+    client = TestClient(main.app)
+    response = client.get("/api/databases/shop/tables/customers/rows", params={"limit": 1})
+    assert response.status_code == 200
+    assert response.json()["rows"] == [[1, "Asha"]]
+    assert client.get("/api/databases/shop/tables/nope/rows").status_code == 404
+    assert client.get("/api/databases/nope/tables/customers/rows").status_code == 404
+
+
 def test_lists_databases(databases):
     assert db.list_databases() == ["shop"]
 

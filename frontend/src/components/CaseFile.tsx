@@ -92,6 +92,9 @@ function Clue({ step }: { step: Step }) {
 function Verdict({ done }: { done: Done }) {
   return (
     <section className="verdict" aria-labelledby="verdict-title">
+      <p className="stamp" aria-hidden="true">
+        Case solved
+      </p>
       <h3 id="verdict-title" className="case__label">
         Verdict
       </h3>

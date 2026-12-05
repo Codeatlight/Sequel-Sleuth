@@ -14,10 +14,11 @@ interface Props {
   upload: Upload | null
   onUploaded: (upload: Upload) => void
   onRemoveUpload: () => void
+  onBrowse: (table: string) => void
 }
 
 export function CaseForm({
-  databases, dbId, onDbChange, examples, running, onAsk, onReplay, upload, onUploaded, onRemoveUpload,
+  databases, dbId, onDbChange, examples, running, onAsk, onReplay, upload, onUploaded, onRemoveUpload, onBrowse,
 }: Props) {
   const [question, setQuestion] = useState('')
   const [hint, setHint] = useState('')
@@ -99,12 +100,12 @@ export function CaseForm({
         </section>
       )}
 
-      <SchemaPanel dbId={dbId} />
+      <SchemaPanel dbId={dbId} onBrowse={onBrowse} />
     </div>
   )
 }
 
-function SchemaPanel({ dbId }: { dbId: string }) {
+function SchemaPanel({ dbId, onBrowse }: { dbId: string; onBrowse: (table: string) => void }) {
   const [tables, setTables] = useState<TableSchema[] | null>(null)
   const [error, setError] = useState(false)
 
@@ -130,7 +131,10 @@ function SchemaPanel({ dbId }: { dbId: string }) {
         <ul className="schema__list">
           {tables.map((t) => (
             <li key={t.table}>
-              <span className="schema__table">{t.table}</span>
+              <button type="button" className="schema__table" onClick={() => onBrowse(t.table)}>
+                {t.table}
+                <span className="visually-hidden">: see its rows</span>
+              </button>
               <span className="schema__cols">{t.columns.map((c) => c.name).join(', ')}</span>
             </li>
           ))}

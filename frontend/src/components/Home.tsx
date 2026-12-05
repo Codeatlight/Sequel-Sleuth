@@ -1,4 +1,5 @@
 import { DATABASES } from '../labels'
+import { useCountUp } from '../motion'
 import { HowItWorks } from './About'
 
 // A real saved case (backend/app/examples.json), shown as it appears in the tool
@@ -33,7 +34,7 @@ export function Home() {
   return (
     <>
       <section className="hero container" aria-labelledby="hero-title">
-        <div className="hero__text">
+        <div className="hero__text" data-reveal-group>
           <h1 id="hero-title">Answers that show their work</h1>
           <p className="hero__lead">
             SEQUEL Sleuth is an AI agent that answers plain-English questions about a database. It writes the SQL, tests
@@ -49,7 +50,7 @@ export function Home() {
           </div>
         </div>
 
-        <figure className="sample" aria-label="A solved case from the tool">
+        <figure className="sample" aria-label="A solved case from the tool" data-reveal>
           <p className="case__db">
             {SAMPLE.db} <span className="case__tag">Solved case</span>
           </p>
@@ -62,6 +63,9 @@ export function Home() {
             ))}
           </ol>
           <div className="verdict">
+            <p className="stamp" aria-hidden="true">
+              Case solved
+            </p>
             <p className="case__label">Verdict</p>
             <p className="verdict__answer">{SAMPLE.answer}</p>
             <pre className="code code--evidence">
@@ -72,14 +76,14 @@ export function Home() {
       </section>
 
       <section id="results" className="results container" aria-labelledby="results-title">
-        <div className="results__figure">
+        <div className="results__figure" data-reveal-group>
           <h2 id="results-title">Results</h2>
-          <p className="results__number">55.0%</p>
+          <CountUp value={55} decimals={1} suffix="%" className="results__number" />
           <p className="results__caption">
             of 400 held-out questions answered correctly, scored once on the BIRD Mini-Dev benchmark.
           </p>
         </div>
-        <div className="results__detail">
+        <div className="results__detail" data-reveal-group>
           <p>
             An answer counts only when its query returns the same rows as the benchmark’s correct query. For comparison,
             the benchmark’s published GPT-4 baseline scores 47.8%. This agent runs on GPT-OSS 120B, an open model, on a
@@ -103,13 +107,13 @@ export function Home() {
       <HowItWorks />
 
       <section id="databases" className="dbs container" aria-labelledby="dbs-title">
-        <div className="dbs__intro">
+        <div className="dbs__intro" data-reveal-group>
           <h2 id="dbs-title">Eleven databases</h2>
           <p>
             Real data from schools, sport, banking, medicine and more. Pick one to open a case about it.
           </p>
         </div>
-        <ul className="dbs__list">
+        <ul className="dbs__list" data-reveal-group>
           {Object.entries(DATABASES).map(([id, db]) => (
             <li key={id}>
               <a className="dbs__item" href={`#/investigate?db=${id}`}>
@@ -122,8 +126,8 @@ export function Home() {
       </section>
 
       <section className="limits container" aria-labelledby="limits-title">
-        <h2 id="limits-title">It can look, never touch</h2>
-        <dl className="limits__list">
+        <h2 id="limits-title" data-reveal>It can look, never touch</h2>
+        <dl className="limits__list" data-reveal-group>
           {LIMITS.map(([name, what]) => (
             <div key={name} className="limits__row">
               <dt>{name}</dt>
@@ -134,7 +138,7 @@ export function Home() {
       </section>
 
       <section className="close halftone" aria-labelledby="close-title">
-        <div className="container close__inner">
+        <div className="container close__inner" data-reveal-group>
           <h2 id="close-title">Bring it a question</h2>
           <a className="btn" href="#/investigate">
             Open a case
@@ -142,5 +146,16 @@ export function Home() {
         </div>
       </section>
     </>
+  )
+}
+
+function CountUp({ value, decimals, suffix, className }: { value: number; decimals: number; suffix: string; className: string }) {
+  const { ref, shown } = useCountUp(value)
+  const final = `${value.toFixed(decimals)}${suffix}`
+  return (
+    <p className={className} ref={(el) => { ref.current = el }}>
+      <span aria-hidden="true">{`${shown.toFixed(decimals)}${suffix}`}</span>
+      <span className="visually-hidden">{final}</span>
+    </p>
   )
 }
