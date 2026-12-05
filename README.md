@@ -85,7 +85,22 @@ Only the agent was scored on the test set, to stay within the free tier. The bas
 
 Each question opens a case file. The agent's steps appear one by one as clues while it works, and each can be opened to show the exact SQL and rows behind it. The answer is filed as the verdict, with its query and result table as evidence. A question the data can't answer is stamped "Case unsolved".
 
+The home page introduces the project and its results; the tool itself is on a second page (`#/investigate`).
+
 The solved cases on the page are real agent runs saved by `scripts/record_examples.py`. Replaying them costs no model requests, so the demo keeps working when the free daily limit is used up. Each visitor can also ask 5 new questions a day.
+
+## Your own data
+
+Visitors can also question their own data. They upload one SQLite file, or CSV and Excel files; each CSV file or Excel sheet becomes a table, with its first row as the column names and column types worked out from the values. The agent then works on it exactly as on the BIRD databases.
+
+| Limit | Value |
+|---|---|
+| Size | 25 MB in total, at most 30 tables and 100 columns per table |
+| Privacy | Each upload gets an unguessable id, so only the person who uploaded it can query it |
+| Lifetime | Deleted after one hour, or straight away with "Delete it now" |
+| Uploads | 10 per visitor per day, and 50 kept at once on the server |
+
+The same read-only guards apply to uploads. Uploaded data has no column notes like BIRD's, so clear column names and the optional hint matter more. The code is in `backend/app/uploads.py`, and the limits are settings in `backend/app/config.py`.
 
 ## Safety
 
@@ -126,6 +141,23 @@ npm run dev
 
 Run the tests from `backend/` with `pytest`.
 
+## Deployment
+
+In production one server runs everything. When `frontend/dist` exists, the API serves the built interface from the same address, so there is no separate frontend host and no cross-origin setup.
+
+```bash
+cd frontend && npm run build      # creates frontend/dist
+cd ../backend && uvicorn app.main:app --port 8000   # the whole app on http://localhost:8000
+```
+
+The `Dockerfile` does the same in one image: it builds the interface, installs the API and downloads the BIRD databases at build time (about 1.4 GB). `render.yaml` describes it as a single free web service for [Render](https://render.com):
+
+1. Push the repository to GitHub.
+2. In Render, choose **New → Blueprint** and pick the repository.
+3. Enter `GROQ_API_KEY` when asked. It is stored by Render and never committed.
+
+Any host that builds a Dockerfile works the same way; the server listens on the `PORT` the host sets. Each visitor can ask 5 new questions a day (`ASKS_PER_VISITOR_PER_DAY`), and the saved example cases replay without calling the model.
+
 ## Project structure
 
 ```
@@ -135,6 +167,7 @@ SEQUEL-Sleuth/
 │   │   ├── main.py        API routes
 │   │   ├── config.py      Settings from .env
 │   │   ├── db.py          Read-only SQLite access and query guard
+│   │   ├── uploads.py     Visitors' own SQLite, CSV and Excel files
 │   │   └── agent/
 │   │       ├── tool_agent.py  The tool-using agent (LangGraph)
 │   │       ├── tools.py   The agent's tools
@@ -151,10 +184,14 @@ SEQUEL-Sleuth/
 │   └── record_examples.py Saves real agent runs for the demo
 ├── data/                  Downloaded data and the model cache, not committed
 ├── reports/eval/          Evaluation results
-└── docs/
-    └── design-direction.md
+├── docs/
+│   └── design-direction.md
+├── Dockerfile             One image: API, built interface and databases
+└── render.yaml            Hosting blueprint for Render
 ```
 
 ## Data and licence
 
 BIRD Mini-Dev is published by the BIRD team under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). It is downloaded at setup time and not stored in this repository.
+
+The code in this repository is released under the [MIT licence](LICENSE).

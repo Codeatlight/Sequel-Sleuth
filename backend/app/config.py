@@ -16,9 +16,6 @@ class Settings(BaseSettings):
     # Low keeps each question within the free tier's daily token budget.
     reasoning_effort: str = "low"
 
-    # Key for the second model the agent is compared on (Google Gemini)
-    gemini_api_key: str = ""
-
     # Folder holding one sub-folder per database: <db_id>/<db_id>.sqlite
     databases_dir: Path = PROJECT_ROOT / "data" / "bird" / "dev_databases"
 
@@ -28,9 +25,19 @@ class Settings(BaseSettings):
     query_timeout_s: float = 5.0
 
     frontend_url: str = "http://localhost:5173"
+    # The built interface. When this folder exists the API serves it too, so one server runs the whole app
+    frontend_dist: Path = PROJECT_ROOT / "frontend" / "dist"
 
     # New questions each visitor may ask per day on the live demo
     asks_per_visitor_per_day: int = 5
+
+    # Visitors' own databases (app/uploads.py): where they are kept and the limits on them
+    uploads_dir: Path = PROJECT_ROOT / "data" / "uploads"
+    max_upload_mb: int = 25
+    max_upload_tables: int = 30
+    upload_ttl_minutes: int = 60
+    max_active_uploads: int = 50
+    uploads_per_visitor_per_day: int = 10
 
 
 settings = Settings()

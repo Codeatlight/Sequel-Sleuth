@@ -30,7 +30,8 @@ def list_databases(root: Path | None = None) -> list[str]:
 
 
 def database_path(db_id: str, root: Path | None = None) -> Path:
-    root = root or settings.databases_dir
+    # Visitors' own databases (app/uploads.py) live in their own folder, in the same layout
+    root = root or (settings.uploads_dir if db_id.startswith("u_") else settings.databases_dir)
     path = (root / db_id / f"{db_id}.sqlite").resolve()
     # Reject ids like "../x" that would point outside the databases folder
     if root.resolve() not in path.parents or not path.exists():

@@ -4,12 +4,13 @@ from datetime import date
 from functools import lru_cache
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from app import db
+from app import db, uploads
 from app.agent.investigate import investigate_stream
 from app.agent.llm import ChatLLM, DailyLimitReached
 from app.config import settings
@@ -19,7 +20,7 @@ app = FastAPI(title="SEQUEL Sleuth API", version="0.1.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[settings.frontend_url],
-    allow_methods=["GET", "POST"],
+    allow_methods=["GET", "POST", "DELETE"],
     allow_headers=["*"],
 )
 
@@ -32,20 +33,34 @@ class AskRequest(BaseModel):
 
 EXAMPLES_FILE = Path(__file__).with_name("examples.json")
 
-# Live questions per visitor per day, so a few visitors can't use up the free model budget
-_asks: dict[str, tuple[date, int]] = {}
-_asks_lock = threading.Lock()
+# Daily allowances per visitor, so a few visitors can't use up the free model budget or the disk
+_counts: dict[tuple[str, str], tuple[date, int]] = {}
+_counts_lock = threading.Lock()
+
+
+def _take(kind: str, visitor: str, limit: int) -> bool:
+    with _counts_lock:
+        day, count = _counts.get((kind, visitor), (date.today(), 0))
+        if day != date.today():
+            day, count = date.today(), 0
+        if count >= limit:
+            return False
+        _counts[(kind, visitor)] = (day, count + 1)
+        return True
 
 
 def _take_ask(visitor: str) -> bool:
-    with _asks_lock:
-        day, count = _asks.get(visitor, (date.today(), 0))
-        if day != date.today():
-            day, count = date.today(), 0
-        if count >= settings.asks_per_visitor_per_day:
-            return False
-        _asks[visitor] = (day, count + 1)
-        return True
+    return _take("ask", visitor, settings.asks_per_visitor_per_day)
+
+
+def _visitor(http: Request) -> str:
+    forwarded = http.headers.get("x-forwarded-for", http.client.host if http.client else "unknown")
+    return forwarded.split(",")[0].strip()
+
+
+def _known_database(db_id: str) -> bool:
+    """A built-in database, or a visitor's upload that hasn't expired."""
+    return uploads.get(db_id) is not None if uploads.is_upload_id(db_id) else db_id in db.list_databases()
 
 
 @lru_cache(maxsize=1)
@@ -74,10 +89,46 @@ def databases() -> list[str]:
 
 @app.get("/api/databases/{db_id}/schema")
 def schema(db_id: str) -> list[dict]:
+    if not _known_database(db_id):
+        raise HTTPException(status_code=404, detail=f"Unknown database: {db_id}")
     try:
         return db.describe_schema(db_id)
     except FileNotFoundError as err:
         raise HTTPException(status_code=404, detail=str(err)) from err
+
+
+@app.post("/api/uploads")
+async def upload(http: Request, files: list[UploadFile] = File(...)) -> dict:
+    """Turn a visitor's SQLite, CSV or Excel files into a private database for an hour."""
+    limit = settings.max_upload_mb * 1024 * 1024
+    received: list[tuple[str, bytes]] = []
+    total = 0
+    for file in files:
+        data = await file.read(limit + 1 - total)
+        total += len(data)
+        if total > limit:
+            raise HTTPException(status_code=413, detail=f"The files add up to more than {settings.max_upload_mb} MB.")
+        received.append((file.filename or "upload", data))
+    if not _take("upload", _visitor(http), settings.uploads_per_visitor_per_day):
+        raise HTTPException(status_code=429, detail="You've reached today's limit for uploads.")
+    try:
+        return uploads.create(received)
+    except uploads.UploadError as err:
+        raise HTTPException(status_code=400, detail=str(err)) from err
+
+
+@app.get("/api/uploads/{upload_id}")
+def upload_details(upload_id: str) -> dict:
+    meta = uploads.get(upload_id)
+    if meta is None:
+        raise HTTPException(status_code=404, detail="This upload has expired or doesn't exist.")
+    return meta
+
+
+@app.delete("/api/uploads/{upload_id}")
+def delete_upload(upload_id: str) -> dict:
+    uploads.delete(upload_id)
+    return {"deleted": True}
 
 
 @app.get("/api/examples")
@@ -98,12 +149,11 @@ def example(example_id: int) -> dict:
 @app.post("/api/ask")
 def ask(request: AskRequest, http: Request) -> StreamingResponse:
     """Stream the investigation as server-sent events: one per step, then 'done'."""
-    if request.db_id not in db.list_databases():
+    if not _known_database(request.db_id):
         raise HTTPException(status_code=404, detail=f"Unknown database: {request.db_id}")
     if not settings.groq_api_key:
         raise HTTPException(status_code=503, detail="The language model is not configured.")
-    visitor = http.headers.get("x-forwarded-for", http.client.host if http.client else "unknown").split(",")[0]
-    if not _take_ask(visitor.strip()):
+    if not _take_ask(_visitor(http)):
         raise HTTPException(status_code=429, detail="You've reached today's limit for new questions. "
                                                     "The example cases still work.")
 
@@ -117,3 +167,9 @@ def ask(request: AskRequest, http: Request) -> StreamingResponse:
             yield 'data: {"type": "error", "message": "Something went wrong during the investigation."}\n\n'
 
     return StreamingResponse(events(), media_type="text/event-stream")
+
+
+# In production the built interface is served from the same address as the API.
+# This comes last so that it never hides an /api route.
+if settings.frontend_dist.is_dir():
+    app.mount("/", StaticFiles(directory=settings.frontend_dist, html=True), name="frontend")

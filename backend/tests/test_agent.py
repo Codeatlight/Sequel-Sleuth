@@ -319,7 +319,7 @@ def test_ask_limit_per_visitor(monkeypatch):
     monkeypatch.setattr(main, "get_llm", lambda: ScriptedLLM(*[call("give_up", reason="x") for _ in range(5)]))
     monkeypatch.setattr(main.settings, "groq_api_key", "test-key")
     monkeypatch.setattr(main.settings, "asks_per_visitor_per_day", 2)
-    main._asks.clear()
+    main._counts.clear()
     with TestClient(main.app) as client:
         codes = [client.post("/api/ask", json={"db_id": "shop", "question": "Anything?"}).status_code for _ in range(3)]
     assert codes == [200, 200, 429]

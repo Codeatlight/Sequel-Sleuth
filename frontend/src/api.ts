@@ -49,6 +49,39 @@ export const fetchExamples = () => getJson<ExampleSummary[]>('/api/examples')
 export const fetchExample = (id: number) =>
   getJson<ExampleSummary & { events: CaseEvent[] }>(`/api/examples/${id}`)
 
+/** A visitor's own database, kept privately on the server for a limited time. */
+export interface Upload {
+  id: string
+  name: string
+  created: number // seconds since 1970
+  expires: number // when the server deletes it, seconds since 1970
+  tables: { table: string; columns: string[]; rows: number }[]
+}
+
+async function detail(response: Response): Promise<string> {
+  try {
+    return (await response.json()).detail ?? `The server answered ${response.status}.`
+  } catch {
+    return `The server answered ${response.status}.`
+  }
+}
+
+export async function uploadFiles(files: File[]): Promise<Upload> {
+  const form = new FormData()
+  for (const file of files) form.append('files', file)
+  const response = await fetch('/api/uploads', { method: 'POST', body: form })
+  if (!response.ok) throw new Error(await detail(response))
+  return response.json() as Promise<Upload>
+}
+
+/** The upload's details, or null once it has expired. */
+export async function fetchUpload(id: string): Promise<Upload | null> {
+  const response = await fetch(`/api/uploads/${encodeURIComponent(id)}`)
+  return response.ok ? (response.json() as Promise<Upload>) : null
+}
+
+export const deleteUpload = (id: string) => fetch(`/api/uploads/${encodeURIComponent(id)}`, { method: 'DELETE' })
+
 /** Ask a new question and call onEvent for each server-sent event as it arrives. */
 export async function streamAsk(
   dbId: string,

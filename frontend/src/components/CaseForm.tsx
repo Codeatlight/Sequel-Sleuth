@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { fetchSchema, type ExampleSummary, type TableSchema } from '../api'
+import { fetchSchema, type ExampleSummary, type TableSchema, type Upload } from '../api'
 import { DATABASES, dbName } from '../labels'
+import { UploadPanel } from './UploadPanel'
 
 interface Props {
   databases: string[]
@@ -10,9 +11,14 @@ interface Props {
   running: boolean
   onAsk: (question: string, hint: string) => void
   onReplay: (id: number) => void
+  upload: Upload | null
+  onUploaded: (upload: Upload) => void
+  onRemoveUpload: () => void
 }
 
-export function CaseForm({ databases, dbId, onDbChange, examples, running, onAsk, onReplay }: Props) {
+export function CaseForm({
+  databases, dbId, onDbChange, examples, running, onAsk, onReplay, upload, onUploaded, onRemoveUpload,
+}: Props) {
   const [question, setQuestion] = useState('')
   const [hint, setHint] = useState('')
 
@@ -28,6 +34,7 @@ export function CaseForm({ databases, dbId, onDbChange, examples, running, onAsk
         <label className="field">
           <span className="field__label">Database</span>
           <select value={dbId} onChange={(e) => onDbChange(e.target.value)} disabled={running}>
+            {upload && <option value={upload.id}>{upload.name} (your data)</option>}
             {databases.map((id) => (
               <option key={id} value={id}>
                 {dbName(id)}
@@ -35,9 +42,13 @@ export function CaseForm({ databases, dbId, onDbChange, examples, running, onAsk
             ))}
           </select>
           <span className="field__help" id="db-about">
-            {DATABASES[dbId]?.about}
+            {DATABASES[dbId]?.about ?? (upload?.id === dbId ? 'Your own data' : '')}
           </span>
         </label>
+        <details className="field field--hint" open={Boolean(upload) || undefined}>
+          <summary>Use your own data</summary>
+          <UploadPanel upload={upload} disabled={running} onUploaded={onUploaded} onRemove={onRemoveUpload} />
+        </details>
         <label className="field">
           <span className="field__label">Your question</span>
           <textarea
@@ -47,7 +58,7 @@ export function CaseForm({ databases, dbId, onDbChange, examples, running, onAsk
             maxLength={500}
             required
             minLength={3}
-            placeholder="Which driver has won the most races?"
+            placeholder={upload?.id === dbId ? 'Ask anything about your tables' : 'Which driver has won the most races?'}
             disabled={running}
           />
         </label>

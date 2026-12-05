@@ -15,7 +15,13 @@ export const DATABASES: Record<string, { name: string; about: string }> = {
   toxicology: { name: 'Toxic molecules', about: 'Molecules, atoms and the bonds between them' },
 }
 
-export const dbName = (id: string) => DATABASES[id]?.name ?? id
+// Names of visitors' own uploads, which have server ids such as "u_3f9c..."
+const uploadNames: Record<string, string> = {}
+export const nameUpload = (id: string, name: string) => {
+  uploadNames[id] = name
+}
+
+export const dbName = (id: string) => DATABASES[id]?.name ?? uploadNames[id] ?? id
 
 /** What a clue says in the case file, in plain words. */
 export function clueTitle(step: Step): string {
