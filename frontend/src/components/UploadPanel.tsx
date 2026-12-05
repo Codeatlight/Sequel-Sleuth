@@ -48,7 +48,10 @@ export function UploadPanel({ upload, disabled, onUploaded, onRemove }: Props) {
             </li>
           ))}
         </ul>
-        <p className="muted">Only you can query it. It is deleted at {until}.</p>
+        <p className="muted">
+          Only you can query it. It is deleted at {until}. To add more tables, delete it and upload all the files
+          together.
+        </p>
         <button type="button" className="link-button" onClick={onRemove} disabled={disabled}>
           Delete it now
         </button>
@@ -70,8 +73,8 @@ export function UploadPanel({ upload, disabled, onUploaded, onRemove }: Props) {
           onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
         />
         <span className="field__help" id="upload-help">
-          One SQLite file, or CSV and Excel files: each file or sheet becomes a table, with its first row as the column
-          names. Up to 25 MB, kept privately for one hour.
+          Choose all your files at once: one SQLite file, or any mix of CSV and Excel files. Each CSV file and each Excel
+          sheet becomes a table, with its first row as the column names. Up to 25 MB, kept privately for one hour.
         </span>
       </label>
       {error && (
