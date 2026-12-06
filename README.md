@@ -8,6 +8,18 @@ Accuracy is measured on the [BIRD Mini-Dev](https://github.com/bird-bench/mini_d
 
 **Result: 55.0% execution accuracy on 400 held-out test questions**, using GPT-OSS 120B on Groq's free tier. See [Results](#results).
 
+![The home page: a solved case beside the headline "Answers that show their work"](docs/screenshots/home.png)
+
+## Screenshots
+
+A question opens a case file: each step the agent took is a clue, and the verdict comes with its query and rows.
+
+![The tool page: the case form on the left, a solved Formula 1 case on the right](docs/screenshots/investigate.png)
+
+| Your own data | Look at the data |
+| --- | --- |
+| ![Three uploaded CSV files shown as one database with their row and column counts](docs/screenshots/your-own-data.png) | ![The circuits table of Formula 1, shown 50 rows a page](docs/screenshots/data-browser.png) |
+
 ## Tech stack
 
 Python · FastAPI · LangGraph · Groq (GPT-OSS 120B) · SQLite · sqlglot · React · TypeScript · Vite
