@@ -170,11 +170,15 @@ cd frontend && npm run build      # creates frontend/dist
 cd ../backend && uvicorn app.main:app --port 8000   # the whole app on http://localhost:8000
 ```
 
-The `Dockerfile` does the same in one image: it builds the interface, installs the API and downloads the BIRD databases at build time (about 1.4 GB). `render.yaml` describes it as a single free web service for [Render](https://render.com):
+The `Dockerfile` does the same in one image: it builds the interface, installs the API and downloads the BIRD databases at build time (about 1.4 GB).
 
-1. Push the repository to GitHub.
-2. In Render, choose **New → Blueprint** and pick the repository.
-3. Enter `GROQ_API_KEY` when asked. It is stored by Render and never committed.
+**Hugging Face Spaces** (the live demo) builds and runs that image for free:
+
+1. Create a Hugging Face access token with write access, then sign in once: `pip install huggingface_hub` and `hf auth login`.
+2. Run `python scripts/deploy_space.py <user>/sequel-sleuth`. It creates the Space if needed and uploads the files git tracks, adding the settings block Hugging Face reads (Docker, port 8000) to the Space's copy of this README.
+3. In the Space's **Settings → Variables and secrets**, add `GROQ_API_KEY` as a secret. It is stored by Hugging Face and never committed.
+
+Run the script again to deploy a new version. `render.yaml` describes the same image as a free web service for [Render](https://render.com), as an alternative (**New → Blueprint**, then enter `GROQ_API_KEY`).
 
 Any host that builds a Dockerfile works the same way; the server listens on the `PORT` the host sets. Each visitor can ask 5 new questions a day (`ASKS_PER_VISITOR_PER_DAY`), and the saved example cases replay without calling the model.
 
@@ -202,12 +206,14 @@ SEQUEL-Sleuth/
 ├── scripts/
 │   ├── download_bird.py   Fetches the benchmark data
 │   ├── record_examples.py Saves real agent runs for the demo
-│   └── make_sample_data.py Made-up shop data for trying uploads
+│   ├── make_sample_data.py Made-up shop data for trying uploads
+│   └── deploy_space.py    Uploads the app to a Hugging Face Space
 ├── sample-data/           The files it makes, with questions and answers
 ├── data/                  Downloaded data and the model cache, not committed
 ├── reports/eval/          Evaluation results
 ├── docs/
-│   └── design-direction.md
+│   ├── design-direction.md
+│   └── screenshots/
 ├── Dockerfile             One image: API, built interface and databases
 └── render.yaml            Hosting blueprint for Render
 ```
