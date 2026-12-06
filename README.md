@@ -4,6 +4,8 @@ Ask a database a question in plain English. The agent finds the right tables, wr
 
 *SEQUEL was the original name of SQL at IBM in the 1970s; a sleuth is a detective. So: the SQL detective.*
 
+**Live demo: [sequel-sleuth.onrender.com](https://sequel-sleuth.onrender.com)** (free hosting, so the first visit after a quiet spell can take about a minute to wake up).
+
 Accuracy is measured on the [BIRD Mini-Dev](https://github.com/bird-bench/mini_dev) benchmark: 500 real questions across 11 databases, scored by running the generated SQL and comparing its results with the correct query's.
 
 **Result: 55.0% execution accuracy on 400 held-out test questions**, using GPT-OSS 120B on Groq's free tier. See [Results](#results).
