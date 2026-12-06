@@ -5,7 +5,8 @@ settings block Hugging Face reads added to the top of its copy of README.md.
 The upload goes through Hugging Face's API, which stores images and spreadsheets
 the way the Hub requires, so the GitHub history needs no changes.
 
-Before the first run:
+GitHub runs this on every push to main (.github/workflows/deploy-space.yml).
+To run it by hand instead:
     pip install huggingface_hub
     hf auth login          (paste a Hugging Face access token with write access)
 
@@ -56,7 +57,7 @@ def main() -> None:
         print("Note: there are uncommitted changes; the Space gets the files as they are now.")
 
     api = HfApi()
-    api.create_repo(repo_id, repo_type="space", space_sdk="docker", exist_ok=True)
+    api.create_repo(repo_id, repo_type="space", space_sdk="docker", private=False, exist_ok=True)
 
     with tempfile.TemporaryDirectory() as tmp:
         stage = Path(tmp)

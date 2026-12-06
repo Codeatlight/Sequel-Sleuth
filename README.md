@@ -172,13 +172,14 @@ cd ../backend && uvicorn app.main:app --port 8000   # the whole app on http://lo
 
 The `Dockerfile` does the same in one image: it builds the interface, installs the API and downloads the BIRD databases at build time (about 1.4 GB).
 
-**Hugging Face Spaces** (the live demo) builds and runs that image for free:
+**Hugging Face Spaces** (the live demo) builds and runs that image for free, and GitHub deploys to it on every push to `main` (`.github/workflows/deploy-space.yml`):
 
-1. Create a Hugging Face access token with write access, then sign in once: `pip install huggingface_hub` and `hf auth login`.
-2. Run `python scripts/deploy_space.py <user>/sequel-sleuth`. It creates the Space if needed and uploads the files git tracks, adding the settings block Hugging Face reads (Docker, port 8000) to the Space's copy of this README.
-3. In the Space's **Settings → Variables and secrets**, add `GROQ_API_KEY` as a secret. It is stored by Hugging Face and never committed.
+1. On Hugging Face, create an access token with **Write** access (**Settings → Access Tokens**).
+2. In the GitHub repository's **Settings → Secrets and variables → Actions**, add the token as the secret `HF_TOKEN`, and the variable `HF_SPACE` set to `<user>/sequel-sleuth`.
+3. Push to `main`, or run the workflow from the **Actions** tab. `scripts/deploy_space.py` creates the Space if needed and uploads the files git tracks, adding the settings block Hugging Face reads (Docker, port 8000) to the Space's copy of this README. Hugging Face then rebuilds the image.
+4. In the Space's **Settings → Variables and secrets**, add `GROQ_API_KEY` as a secret. It is stored by Hugging Face and never committed.
 
-Run the script again to deploy a new version. `render.yaml` describes the same image as a free web service for [Render](https://render.com), as an alternative (**New → Blueprint**, then enter `GROQ_API_KEY`).
+The script can also be run by hand after `hf auth login`: `python scripts/deploy_space.py <user>/sequel-sleuth`. `render.yaml` describes the same image as a free web service for [Render](https://render.com), as an alternative (**New → Blueprint**, then enter `GROQ_API_KEY`).
 
 Any host that builds a Dockerfile works the same way; the server listens on the `PORT` the host sets. Each visitor can ask 5 new questions a day (`ASKS_PER_VISITOR_PER_DAY`), and the saved example cases replay without calling the model.
 
@@ -214,6 +215,7 @@ SEQUEL-Sleuth/
 ├── docs/
 │   ├── design-direction.md
 │   └── screenshots/
+├── .github/workflows/     Deploys to Hugging Face on every push
 ├── Dockerfile             One image: API, built interface and databases
 └── render.yaml            Hosting blueprint for Render
 ```
