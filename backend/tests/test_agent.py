@@ -279,6 +279,17 @@ def test_stream_yields_steps_then_done():
     assert events[-1]["status"] == "answered" and events[-1]["rows"] == [[3]]
 
 
+def test_stream_fetches_more_rows_of_the_final_answer(monkeypatch):
+    from app.config import settings
+
+    # The agent sees one row, but the visitor gets up to max_answer_rows to page through
+    monkeypatch.setattr(settings, "max_result_rows", 1)
+    monkeypatch.setattr(settings, "max_answer_rows", 2)
+    llm = ScriptedLLM(call("submit_answer", sql="SELECT id FROM orders ORDER BY id"), "Here are the orders.")
+    done = list(investigate_stream("List the orders", "shop", llm))[-1]
+    assert len(done["rows"]) == 2 and done["truncated"]
+
+
 def test_ask_endpoint_streams_events(monkeypatch):
     from fastapi.testclient import TestClient
 
@@ -323,3 +334,38 @@ def test_ask_limit_per_visitor(monkeypatch):
     with TestClient(main.app) as client:
         codes = [client.post("/api/ask", json={"db_id": "shop", "question": "Anything?"}).status_code for _ in range(3)]
     assert codes == [200, 200, 429]
+
+
+def test_limits_count_down_per_visitor(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app import main
+
+    monkeypatch.setattr(main, "get_llm", lambda: ScriptedLLM(*[call("give_up", reason="x") for _ in range(5)]))
+    monkeypatch.setattr(main.settings, "groq_api_key", "test-key")
+    monkeypatch.setattr(main.settings, "asks_per_visitor_per_day", 2)
+    main._counts.clear()
+    with TestClient(main.app) as client:
+        assert client.get("/api/limits").json() == {"asks_left": 2, "asks_per_day": 2}
+        client.post("/api/ask", json={"db_id": "shop", "question": "Anything?"})
+        assert client.get("/api/limits").json()["asks_left"] == 1
+        client.post("/api/ask", json={"db_id": "shop", "question": "Anything?"})
+        client.post("/api/ask", json={"db_id": "shop", "question": "Anything?"})
+        assert client.get("/api/limits").json()["asks_left"] == 0
+
+
+def test_visitor_address_cannot_be_faked(monkeypatch):
+    from starlette.requests import Request
+
+    from app import main
+
+    def visitor(forwarded: str | None) -> str:
+        headers = [(b"x-forwarded-for", forwarded.encode())] if forwarded is not None else []
+        return main._visitor(Request({"type": "http", "headers": headers, "client": ("10.0.0.9", 5000)}))
+
+    # The host's proxy adds the real address last; whatever the visitor wrote comes before it
+    assert visitor("203.0.113.7") == "203.0.113.7"
+    assert visitor("1.2.3.4, 203.0.113.7") == "203.0.113.7"
+    assert visitor(None) == "10.0.0.9"
+    monkeypatch.setattr(main.settings, "trusted_proxy_hops", 0)
+    assert visitor("1.2.3.4") == "10.0.0.9"

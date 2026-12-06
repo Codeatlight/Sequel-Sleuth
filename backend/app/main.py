@@ -26,6 +26,15 @@ app.add_middleware(
 )
 
 
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    # Browsers must not guess file types, and other sites are not told which page linked to them
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    return response
+
+
 class AskRequest(BaseModel):
     db_id: str
     question: str = Field(min_length=3, max_length=500)
@@ -39,15 +48,24 @@ _counts: dict[tuple[str, str], tuple[date, int]] = {}
 _counts_lock = threading.Lock()
 
 
+def _used(kind: str, visitor: str) -> int:
+    """How many of today's allowance this visitor has used. Call with the lock held."""
+    day, count = _counts.get((kind, visitor), (date.today(), 0))
+    return count if day == date.today() else 0
+
+
 def _take(kind: str, visitor: str, limit: int) -> bool:
     with _counts_lock:
-        day, count = _counts.get((kind, visitor), (date.today(), 0))
-        if day != date.today():
-            day, count = date.today(), 0
+        count = _used(kind, visitor)
         if count >= limit:
             return False
-        _counts[(kind, visitor)] = (day, count + 1)
+        _counts[(kind, visitor)] = (date.today(), count + 1)
         return True
+
+
+def _asks_left(visitor: str) -> int:
+    with _counts_lock:
+        return max(0, settings.asks_per_visitor_per_day - _used("ask", visitor))
 
 
 def _take_ask(visitor: str) -> bool:
@@ -55,8 +73,18 @@ def _take_ask(visitor: str) -> bool:
 
 
 def _visitor(http: Request) -> str:
-    forwarded = http.headers.get("x-forwarded-for", http.client.host if http.client else "unknown")
-    return forwarded.split(",")[0].strip()
+    """The visitor's address, used to count their daily allowance.
+
+    Behind the host's proxy, each proxy adds the address it saw to the end of
+    X-Forwarded-For. Anything earlier in the list was sent by the visitor, who can write
+    whatever they like there, so the address is read that many places from the end.
+    """
+    direct = http.client.host if http.client else "unknown"
+    hops = settings.trusted_proxy_hops
+    forwarded = [part.strip() for part in http.headers.get("x-forwarded-for", "").split(",") if part.strip()]
+    if hops <= 0 or not forwarded:
+        return direct
+    return forwarded[-min(hops, len(forwarded))]
 
 
 def _known_database(db_id: str) -> bool:
@@ -111,9 +139,8 @@ def table_rows(db_id: str, table: str, offset: int = 0, limit: int = 50) -> dict
         raise HTTPException(status_code=504, detail="This table took too long to read.") from err
 
 
-@app.post("/api/uploads")
-async def upload(http: Request, files: list[UploadFile] = File(...)) -> dict:
-    """Turn a visitor's SQLite, CSV or Excel files into a private database for an hour."""
+async def _read_files(files: list[UploadFile]) -> list[tuple[str, bytes]]:
+    """Read uploaded files, stopping as soon as they pass the size limit."""
     limit = settings.max_upload_mb * 1024 * 1024
     received: list[tuple[str, bytes]] = []
     total = 0
@@ -123,10 +150,33 @@ async def upload(http: Request, files: list[UploadFile] = File(...)) -> dict:
         if total > limit:
             raise HTTPException(status_code=413, detail=f"The files add up to more than {settings.max_upload_mb} MB.")
         received.append((file.filename or "upload", data))
+    return received
+
+
+@app.post("/api/uploads")
+async def upload(http: Request, files: list[UploadFile] = File(...)) -> dict:
+    """Turn a visitor's SQLite, CSV or Excel files into a private database for an hour."""
+    received = await _read_files(files)
     if not _take("upload", _visitor(http), settings.uploads_per_visitor_per_day):
         raise HTTPException(status_code=429, detail="You've reached today's limit for uploads.")
     try:
         return uploads.create(received)
+    except uploads.UploadError as err:
+        raise HTTPException(status_code=400, detail=str(err)) from err
+
+
+@app.post("/api/uploads/{upload_id}/tables")
+async def add_tables(upload_id: str, http: Request, files: list[UploadFile] = File(...)) -> dict:
+    """Add CSV and Excel tables to one of the visitor's databases."""
+    if uploads.get(upload_id) is None:
+        raise HTTPException(status_code=404, detail="This database has expired or been deleted.")
+    received = await _read_files(files)
+    if not _take("upload", _visitor(http), settings.uploads_per_visitor_per_day):
+        raise HTTPException(status_code=429, detail="You've reached today's limit for uploads.")
+    try:
+        return uploads.add_tables(upload_id, received)
+    except LookupError as err:
+        raise HTTPException(status_code=404, detail="This database has expired or been deleted.") from err
     except uploads.UploadError as err:
         raise HTTPException(status_code=400, detail=str(err)) from err
 
@@ -141,6 +191,8 @@ def upload_details(upload_id: str) -> dict:
 
 @app.delete("/api/uploads/{upload_id}")
 def delete_upload(upload_id: str) -> dict:
+    if not uploads.is_upload_id(upload_id):
+        raise HTTPException(status_code=404, detail="This upload has expired or doesn't exist.")
     uploads.delete(upload_id)
     return {"deleted": True}
 
@@ -150,6 +202,12 @@ def examples() -> list[dict]:
     """Saved real investigations the interface can replay without calling the model."""
     return [{"id": e["id"], "db_id": e["db_id"], "question": e["question"],
              "status": e["events"][-1].get("status")} for e in load_examples()]
+
+
+@app.get("/api/limits")
+def limits(http: Request) -> dict:
+    """How many new questions this visitor has left today."""
+    return {"asks_left": _asks_left(_visitor(http)), "asks_per_day": settings.asks_per_visitor_per_day}
 
 
 @app.get("/api/examples/{example_id}")

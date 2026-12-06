@@ -1,6 +1,7 @@
 import type { Done, Step } from '../api'
 import { clueSql, clueTitle, dbName, isClue } from '../labels'
 import { ResultTable } from './ResultTable'
+import { Typewriter } from './Typewriter'
 
 export interface Case {
   question: string
@@ -9,6 +10,7 @@ export interface Case {
   done: Done | null
   error: string | null
   replay: boolean
+  fromHistory?: boolean
 }
 
 export function CaseFile({ current, running }: { current: Case | null; running: boolean }) {
@@ -20,7 +22,9 @@ export function CaseFile({ current, running }: { current: Case | null; running: 
     <article className="case" aria-busy={running}>
       <header className="case__head">
         <p className="case__db">
-          {dbName(current.dbId)} {current.replay && <span className="case__tag">Replay of a saved case</span>}
+          {dbName(current.dbId)} {current.replay && (
+            <span className="case__tag">{current.fromHistory ? 'From your history' : 'Replay of a saved case'}</span>
+          )}
         </p>
         <h2 className="case__question">{current.question}</h2>
       </header>
@@ -36,7 +40,10 @@ export function CaseFile({ current, running }: { current: Case | null; running: 
           {running && (
             <li className="clue clue--pending" aria-live="polite">
               <span className="clue__title">Investigating</span>
-              <span className="pulse" aria-hidden="true" />
+              <svg className="sweep" viewBox="0 0 28 24" aria-hidden="true">
+                <circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" strokeWidth="2.6" />
+                <path d="M14.8 14.8 L20 20" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" />
+              </svg>
             </li>
           )}
           {!running && clues.length === 0 && !current.error && <li className="clue">No steps were recorded.</li>}
@@ -100,7 +107,7 @@ function Verdict({ done }: { done: Done }) {
       </h3>
       <p className="verdict__answer">{done.answer ?? 'The query below answers the question.'}</p>
       <h3 className="case__label">Evidence</h3>
-      {done.sql && <pre className="code code--evidence">{done.sql}</pre>}
+      {done.sql && <Typewriter text={done.sql} />}
       <ResultTable columns={done.columns} rows={done.rows} truncated={done.truncated} />
     </section>
   )

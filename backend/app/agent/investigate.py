@@ -6,6 +6,8 @@ from dataclasses import replace
 from app.agent.graph import AgentConfig, _initial, build_graph
 from app.agent.llm import LLM
 from app.agent.tool_agent import build_tool_agent, initial_state
+from app.config import settings
+from app.db import run_query
 
 # The three set-ups compared in the evaluation, simplest first
 PIPELINES = {
@@ -41,6 +43,13 @@ def investigate_stream(question: str, db_id: str, llm: LLM, mode: str = "agent",
             final.update({k: v for k, v in node_output.items() if k not in ("steps", "messages")})
             for step in node_output.get("steps", []):
                 yield {"type": "step", "step": step}
+    columns, rows, truncated = final.get("columns", []), final.get("rows", []), final.get("truncated", False)
+    if truncated and final.get("sql"):
+        # The agent saw only the first rows; fetch more of the final answer for the visitor to page through
+        try:
+            more = run_query(db_id, final["sql"], max_rows=settings.max_answer_rows)
+            columns, rows, truncated = more.columns, more.rows, more.truncated
+        except Exception:
+            pass  # keep the rows the agent already had
     yield {"type": "done", "status": final.get("status"), "answer": final.get("answer"),
-           "sql": final.get("sql"), "columns": final.get("columns", []), "rows": final.get("rows", []),
-           "truncated": final.get("truncated", False)}
+           "sql": final.get("sql"), "columns": columns, "rows": rows, "truncated": truncated}

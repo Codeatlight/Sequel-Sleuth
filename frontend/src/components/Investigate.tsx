@@ -1,32 +1,37 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  deleteUpload, fetchDatabases, fetchExample, fetchExamples, fetchUpload, streamAsk,
-  type CaseEvent, type ExampleSummary, type Upload,
+  deleteUpload, fetchDatabases, fetchExample, fetchExamples, fetchLimits, fetchUpload, isUploadId, streamAsk,
+  type CaseEvent, type ExampleSummary, type Limits, type Upload,
 } from '../api'
-import { nameUpload } from '../labels'
+import { addEntry, loadHistory, storeHistory, toEntry, type HistoryEntry } from '../history'
+import { clueSql, dbName, nameUpload } from '../labels'
 import { CaseFile, type Case } from './CaseFile'
-import { CaseForm } from './CaseForm'
+import { CaseForm, type Source } from './CaseForm'
 import { TableBrowser } from './TableBrowser'
 
 // Pause between clues when replaying a saved case, so it reads like the live agent
 const REPLAY_STEP_MS = 650
-// The visitor's upload id, so a page reload within the hour keeps their data selected
-const UPLOAD_KEY = 'sequel-sleuth-upload'
+// The visitor's upload ids, so a page reload within the hour keeps their data
+const UPLOADS_KEY = 'sequel-sleuth-uploads'
+const OLD_UPLOAD_KEY = 'sequel-sleuth-upload' // one id, from before visitors could keep several
 
-function storedUploadId(): string | null {
+function storedUploadIds(): string[] {
   try {
-    return sessionStorage.getItem(UPLOAD_KEY)
+    const list: unknown = JSON.parse(sessionStorage.getItem(UPLOADS_KEY) ?? '[]')
+    const ids = Array.isArray(list) ? list.filter((id): id is string => typeof id === 'string' && isUploadId(id)) : []
+    const old = sessionStorage.getItem(OLD_UPLOAD_KEY)
+    return old && isUploadId(old) && !ids.includes(old) ? [...ids, old] : ids
   } catch {
-    return null
+    return []
   }
 }
 
-function storeUploadId(id: string | null) {
+function storeUploadIds(ids: string[]) {
   try {
-    if (id) sessionStorage.setItem(UPLOAD_KEY, id)
-    else sessionStorage.removeItem(UPLOAD_KEY)
+    sessionStorage.setItem(UPLOADS_KEY, JSON.stringify(ids))
+    sessionStorage.removeItem(OLD_UPLOAD_KEY)
   } catch {
-    // Storage blocked: the upload still works until the page is closed
+    // Storage blocked: the uploads still work until the page is closed
   }
 }
 
@@ -38,8 +43,32 @@ export function Investigate({ initialDb }: { initialDb: string | null }) {
   const [current, setCurrent] = useState<Case | null>(null)
   const [running, setRunning] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
-  const [upload, setUpload] = useState<Upload | null>(null)
+  const [uploads, setUploads] = useState<Upload[]>([])
+  const [source, setSource] = useState<Source>(initialDb && isUploadId(initialDb) ? 'own' : 'preloaded')
+  const [history, setHistory] = useState<HistoryEntry[]>(loadHistory)
+  // The preloaded database last chosen, to return to when switching back from the visitor's own data
+  const lastPreloaded = useRef(initialDb && !isUploadId(initialDb) ? initialDb : 'formula_1')
+
+  function chooseDb(id: string) {
+    setDbId(id)
+    if (!id) return
+    setSource(isUploadId(id) ? 'own' : 'preloaded')
+    if (!isUploadId(id)) lastPreloaded.current = id
+  }
+
+  function changeSource(next: Source) {
+    setSource(next)
+    if (next === 'preloaded') setDbId(lastPreloaded.current)
+    else setDbId(uploads[uploads.length - 1]?.id ?? '')
+  }
   const [browseTable, setBrowseTable] = useState<string | null>(null)
+  const [limits, setLimits] = useState<Limits | null>(null)
+
+  function refreshLimits() {
+    fetchLimits()
+      .then(setLimits)
+      .catch(() => setLimits(null))
+  }
 
   function browse(table: string) {
     setBrowseTable(table)
@@ -48,10 +77,14 @@ export function Investigate({ initialDb }: { initialDb: string | null }) {
   const abort = useRef<AbortController | null>(null)
   const caseRef = useRef<HTMLDivElement>(null)
 
+  // Adds an upload, or replaces it with its newer details once tables are added
   function keepUpload(next: Upload) {
     nameUpload(next.id, next.name)
-    setUpload(next)
-    storeUploadId(next.id)
+    setUploads((list) => {
+      const out = list.some((u) => u.id === next.id) ? list.map((u) => (u.id === next.id ? next : u)) : [...list, next]
+      storeUploadIds(out.map((u) => u.id))
+      return out
+    })
   }
 
   function uploaded(next: Upload) {
@@ -59,28 +92,55 @@ export function Investigate({ initialDb }: { initialDb: string | null }) {
     abort.current?.abort()
     setRunning(false)
     setCurrent(null)
-    setDbId(next.id)
+    chooseDb(next.id)
   }
 
-  function removeUpload() {
-    if (!upload) return
-    void deleteUpload(upload.id)
-    storeUploadId(null)
-    setUpload(null)
-    if (dbId === upload.id) setDbId(databases[0] ?? 'formula_1')
+  function removeUpload(id: string) {
+    void deleteUpload(id)
+    const rest = uploads.filter((u) => u.id !== id)
+    setUploads(rest)
+    storeUploadIds(rest.map((u) => u.id))
+    if (dbId === id) setDbId(rest[rest.length - 1]?.id ?? '')
+  }
+
+  function remember(entry: HistoryEntry) {
+    setHistory((list) => {
+      const out = addEntry(list, entry)
+      storeHistory(out)
+      return out
+    })
+  }
+
+  function clearHistory() {
+    setHistory([])
+    storeHistory([])
+  }
+
+  function openHistory(entry: HistoryEntry) {
+    abort.current?.abort()
+    setRunning(false)
+    if (isUploadId(entry.dbId)) nameUpload(entry.dbId, entry.dbLabel)
+    // Select its database when it is still here; an expired upload's case can still be read
+    if (!isUploadId(entry.dbId) || uploads.some((u) => u.id === entry.dbId)) chooseDb(entry.dbId)
+    const { question, dbId: caseDb, steps, done, error } = entry
+    setCurrent({ question, dbId: caseDb, steps, done, error, replay: true, fromHistory: true })
+    requestAnimationFrame(() => caseRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
   }
 
   useEffect(() => {
-    const saved = storedUploadId()
-    if (saved)
-      void fetchUpload(saved).then((found) => {
-        if (found) keepUpload(found)
-        else storeUploadId(null)
+    refreshLimits()
+    const saved = storedUploadIds()
+    if (saved.length)
+      void Promise.all(saved.map(fetchUpload)).then((found) => {
+        const live = found.filter((u): u is Upload => u !== null)
+        live.forEach((u) => nameUpload(u.id, u.name))
+        setUploads(live)
+        storeUploadIds(live.map((u) => u.id))
       })
     fetchDatabases()
       .then((ids) => {
         setDatabases(ids)
-        if (ids.length && !ids.includes(dbId) && !dbId.startsWith('u_')) setDbId(ids[0])
+        if (ids.length && !ids.includes(dbId) && !isUploadId(dbId)) chooseDb(ids[0])
       })
       .catch(() => setLoadError('The server could not be reached. It may be waking up; try again in a minute.'))
     fetchExamples()
@@ -116,20 +176,29 @@ export function Investigate({ initialDb }: { initialDb: string | null }) {
   }
 
   async function ask(question: string, hint: string) {
-    const signal = open(question, dbId, false)
+    const caseDb = dbId
+    const signal = open(question, caseDb, false)
+    const events: CaseEvent[] = []
+    const record = (event: CaseEvent) => {
+      events.push(event)
+      apply(event)
+    }
     try {
-      await streamAsk(dbId, question, hint, apply, signal)
+      await streamAsk(caseDb, question, hint, record, signal)
     } catch {
-      if (!signal.aborted) apply({ type: 'error', message: 'The connection to the server was lost.' })
+      if (!signal.aborted) record({ type: 'error', message: 'The connection to the server was lost.' })
     } finally {
       if (!signal.aborted) setRunning(false)
+      refreshLimits()
+      const entry = toEntry(question, caseDb, dbName(caseDb), events)
+      if (entry) remember(entry)
     }
   }
 
   async function replay(id: number, list = examples, scroll = true) {
     const summary = list.find((e) => e.id === id)
     if (!summary) return
-    setDbId(summary.db_id)
+    chooseDb(summary.db_id)
     const signal = open(summary.question, summary.db_id, true, scroll)
     try {
       const example = await fetchExample(id)
@@ -144,6 +213,12 @@ export function Investigate({ initialDb }: { initialDb: string | null }) {
       if (!signal.aborted) setRunning(false)
     }
   }
+
+  // Every query the agent wrote for the open case, so the table list can mark what it used
+  const evidence =
+    current && current.dbId === dbId
+      ? [...current.steps.map(clueSql), current.done?.sql].filter((s): s is string => Boolean(s)).join('\n')
+      : ''
 
   return (
     <>
@@ -165,22 +240,30 @@ export function Investigate({ initialDb }: { initialDb: string | null }) {
         <CaseForm
           databases={databases}
           dbId={dbId}
-          onDbChange={setDbId}
+          onDbChange={chooseDb}
           examples={examples}
           running={running}
+          limits={limits}
+          evidence={evidence}
           onAsk={ask}
           onReplay={replay}
-          upload={upload}
+          source={source}
+          onSourceChange={changeSource}
+          uploads={uploads}
           onUploaded={uploaded}
+          onUpdated={keepUpload}
           onRemoveUpload={removeUpload}
           onBrowse={browse}
+          history={history}
+          onOpenHistory={openHistory}
+          onClearHistory={clearHistory}
         />
         <div ref={caseRef} className="workspace__case">
           <CaseFile current={current} running={running} />
         </div>
       </div>
 
-      {dbId && <TableBrowser key={dbId} dbId={dbId} table={browseTable} onTableChange={setBrowseTable} />}
+      {dbId && <TableBrowser key={`${dbId}:${uploads.find((u) => u.id === dbId)?.tables.length ?? 0}`} dbId={dbId} table={browseTable} onTableChange={setBrowseTable} />}
     </>
   )
 }

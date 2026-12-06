@@ -83,24 +83,28 @@ Only the agent was scored on the test set, to stay within the free tier. The bas
 
 ## The interface
 
-Each question opens a case file. The agent's steps appear one by one as clues while it works, and each can be opened to show the exact SQL and rows behind it. The answer is filed as the verdict, with its query and result table as evidence. A question the data can't answer is stamped "Case unsolved".
+Each question opens a case file. The agent's steps appear one by one as clues while it works, and each can be opened to show the exact SQL and rows behind it. The answer is filed as the verdict, with its query and result table as evidence. Long results are shown 50 rows a page, up to 1,000 rows. A question the data can't answer is stamped "Case unsolved".
 
 The home page introduces the project and its results; the tool itself is on a second page (`#/investigate`).
 
 Below the case file, **Look at the data** shows any table of the chosen database 50 rows at a time, so an answer can be checked against the rows themselves. Clicking a table name in the table list opens it there. It reads through the same read-only connection, with the same 5-second limit.
 
-The solved cases on the page are real agent runs saved by `scripts/record_examples.py`. Replaying them costs no model requests, so the demo keeps working when the free daily limit is used up. Each visitor can also ask 5 new questions a day.
+The solved cases on the page are real agent runs saved by `scripts/record_examples.py`. Replaying them costs no model requests, so the demo keeps working when the free daily limit is used up. Each visitor can also ask 5 new questions a day; the page shows how many are left. Visitors are counted by IP address, read from the last entry the host's proxy adds to `X-Forwarded-For` (set `TRUSTED_PROXY_HOPS` to the number of proxies in front of the app, or 0 for none), so a visitor can't reset their count by sending a made-up address.
+
+**Your history** lists the visitor's own past questions, kept in their browser (the last 25, with up to 200 result rows each). Reopening one shows the whole case again and costs no model requests.
 
 ## Your own data
 
-Visitors can also question their own data. They upload one SQLite file, or CSV and Excel files; each CSV file or Excel sheet becomes a table, with its first row as the column names and column types worked out from the values. The agent then works on it exactly as on the BIRD databases.
+Visitors can also question their own data. The form first asks for the data source, **Preloaded databases** or **Your own data**, then lists the databases of that kind. A new database is one SQLite file, or CSV and Excel files; each CSV file or Excel sheet becomes a table, with its first row as the column names and column types worked out from the values. The agent then works on it exactly as on the BIRD databases.
+
+A visitor can keep several databases at once and switch between them, and add more CSV or Excel tables to one they already have (`POST /api/uploads/{id}/tables`).
 
 | Limit | Value |
 |---|---|
 | Size | 25 MB in total, at most 30 tables and 100 columns per table |
 | Privacy | Each upload gets an unguessable id, so only the person who uploaded it can query it |
-| Lifetime | Deleted after one hour, or straight away with "Delete it now" |
-| Uploads | 10 per visitor per day, and 50 kept at once on the server |
+| Lifetime | Deleted one hour after it was first uploaded (adding tables doesn't extend it), or straight away with "Delete this database" |
+| Uploads | 10 per visitor per day, counting new databases and added tables, and 50 kept at once on the server |
 
 To try it, run `python scripts/make_sample_data.py`: it writes a small, made-up shop dataset to `sample-data/` (three CSV files and the same tables as one Excel file) and `sample-data/questions.md`, eight questions with their correct answers and the SQL behind them.
 
@@ -113,7 +117,7 @@ The agent can only read data, never change it. Two layers enforce this:
 1. Every database is opened in SQLite's read-only mode.
 2. Every query is parsed with sqlglot before it runs, and anything other than a single `SELECT` is rejected.
 
-Queries also time out after 5 seconds and return at most 200 rows.
+Queries also time out after 5 seconds and return at most 200 rows to the agent (1,000 for the final answer shown to the visitor).
 
 ## Setup
 

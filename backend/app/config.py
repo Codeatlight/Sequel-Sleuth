@@ -21,6 +21,8 @@ class Settings(BaseSettings):
 
     # Most rows a single query may return to the agent or the UI
     max_result_rows: int = 200
+    # Most rows of the final answer shown to a visitor, a page at a time (the agent still sees max_result_rows)
+    max_answer_rows: int = 1000
     # Seconds before a running query is cancelled
     query_timeout_s: float = 5.0
 
@@ -30,6 +32,9 @@ class Settings(BaseSettings):
 
     # New questions each visitor may ask per day on the live demo
     asks_per_visitor_per_day: int = 5
+    # Proxies in front of the app that add to X-Forwarded-For (one on Hugging Face Spaces and
+    # Render). 0 ignores the header, for running without a proxy, where anyone could fake it.
+    trusted_proxy_hops: int = 1
 
     # Visitors' own databases (app/uploads.py): where they are kept and the limits on them
     uploads_dir: Path = PROJECT_ROOT / "data" / "uploads"

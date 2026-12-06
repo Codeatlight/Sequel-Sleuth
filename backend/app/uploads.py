@@ -116,6 +116,27 @@ def create(files: list[tuple[str, bytes]]) -> dict:
         raise
 
 
+def add_tables(upload_id: str, files: list[tuple[str, bytes]]) -> dict:
+    """Add CSV and Excel tables to an upload the visitor already has. Its hour runs on unchanged."""
+    meta = get(upload_id)
+    if meta is None:
+        raise LookupError(upload_id)
+    if not files:
+        raise UploadError("Choose at least one file.")
+    if any(data.startswith(SQLITE_HEADER) for _, data in files):
+        raise UploadError("Only CSV and Excel files can be added to a database. Upload a SQLite file as a new database.")
+    target = _folder(upload_id) / f"{upload_id}.sqlite"
+    if target.stat().st_size + sum(len(data) for _, data in files) > settings.max_upload_mb * 1024 * 1024:
+        raise UploadError(f"With these files the database would be over {settings.max_upload_mb} MB.")
+    tables: list[Table] = []
+    for filename, data in files:
+        tables.extend(_read_tables(filename, data))
+    existing = {t["table"].lower() for t in meta["tables"]}
+    meta["tables"] = meta["tables"] + _write_tables(target, tables, existing)
+    (_folder(upload_id) / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
+    return meta
+
+
 def _display_name(files: list[tuple[str, bytes]]) -> str:
     stems = [Path(name).stem or "upload" for name, _ in files]
     return stems[0] if len(stems) == 1 else f"{stems[0]} and {len(stems) - 1} more"
@@ -283,13 +304,14 @@ def _convert(value, column_type: str):
     return int(value) if column_type == "INTEGER" else float(value)
 
 
-def _write_tables(path: Path, tables: list[Table]) -> list[dict]:
+def _write_tables(path: Path, tables: list[Table], taken: set[str] | None = None) -> list[dict]:
+    """Write the tables into the database at path. taken holds the (lowercase) names already in it."""
+    taken = set(taken or ())
     if not tables:
         raise UploadError("No tables were found in these files.")
-    if len(tables) > settings.max_upload_tables:
-        raise UploadError(f"These files hold {len(tables)} tables; the limit is {settings.max_upload_tables}.")
+    if len(taken) + len(tables) > settings.max_upload_tables:
+        raise UploadError(f"That would make {len(taken) + len(tables)} tables; the limit is {settings.max_upload_tables}.")
     conn = sqlite3.connect(path)
-    taken: set[str] = set()
     summary = []
     try:
         for table in tables:

@@ -166,3 +166,46 @@ def test_api_refuses_to_ask_about_unknown_upload():
     client = TestClient(main.app)
     response = client.post("/api/ask", json={"db_id": "u_" + "0" * 24, "question": "How many rows?"})
     assert response.status_code == 404
+
+
+def test_tables_can_be_added_to_an_upload():
+    meta = uploads.create([("orders.csv", b"id,total\n1,250\n")])
+    created, expires = meta["created"], meta["expires"]
+    more = uploads.add_tables(meta["id"], [("Orders.csv", b"id,city\n1,Pune\n"), ("products.csv", b"id,name\n1,Tea\n")])
+    # A clashing name gets a number; the hour keeps running from the first upload
+    assert [t["table"] for t in more["tables"]] == ["orders", "orders_2", "products"]
+    assert (more["created"], more["expires"]) == (created, expires)
+    assert db.run_query(meta["id"], "SELECT name FROM products").rows == [["Tea"]]
+    assert uploads.get(meta["id"])["tables"] == more["tables"]
+
+
+def test_adding_tables_respects_the_limits(tmp_path, monkeypatch):
+    meta = uploads.create([("a.csv", b"x\n1\n")])
+    with pytest.raises(uploads.UploadError, match="SQLite"):
+        uploads.add_tables(meta["id"], [("b.sqlite", sqlite_bytes(tmp_path, "CREATE TABLE t (x);"))])
+    monkeypatch.setattr(uploads.settings, "max_upload_tables", 2)
+    with pytest.raises(uploads.UploadError, match="3 tables"):
+        uploads.add_tables(meta["id"], [("b.csv", b"x\n1\n"), ("c.csv", b"x\n1\n")])
+    with pytest.raises(LookupError):
+        uploads.add_tables("u_" + "0" * 24, [("b.csv", b"x\n1\n")])
+
+
+def test_api_adds_tables():
+    client = TestClient(main.app)
+    upload_id = client.post("/api/uploads", files=[("files", ("a.csv", b"x\n1\n", "text/csv"))]).json()["id"]
+    response = client.post(f"/api/uploads/{upload_id}/tables", files=[("files", ("b.csv", b"y\n2\n", "text/csv"))])
+    assert response.status_code == 200
+    assert [t["table"] for t in response.json()["tables"]] == ["a", "b"]
+    missing = client.post(f"/api/uploads/u_{'0' * 24}/tables", files=[("files", ("b.csv", b"y\n2\n", "text/csv"))])
+    assert missing.status_code == 404
+
+
+def test_api_only_deletes_uploads():
+    from fastapi.testclient import TestClient
+
+    from app import main
+
+    with TestClient(main.app) as client:
+        response = client.delete("/api/uploads/superhero")
+        assert response.status_code == 404
+        assert client.get("/api/health").headers["x-content-type-options"] == "nosniff"

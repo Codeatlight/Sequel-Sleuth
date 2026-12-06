@@ -1,5 +1,7 @@
 import { DATABASES } from '../labels'
+import { useRef } from 'react'
 import { useCountUp } from '../motion'
+import { Lens } from './Lens'
 import { HowItWorks } from './About'
 
 // A real saved case (backend/app/examples.json), shown as it appears in the tool
@@ -31,6 +33,17 @@ const LIMITS: [string, string][] = [
 ]
 
 export function Home() {
+  const sample = useRef<HTMLElement>(null)
+
+  // Plays the sample case again from the first clue
+  function replaySample() {
+    const el = sample.current
+    if (!el) return
+    el.classList.remove('is-in')
+    void el.offsetWidth // let the reset paint, so the entrance runs again
+    el.classList.add('is-in')
+  }
+
   return (
     <>
       <section className="hero container" aria-labelledby="hero-title">
@@ -50,9 +63,12 @@ export function Home() {
           </div>
         </div>
 
-        <figure className="sample" aria-label="A solved case from the tool" data-reveal>
+        <figure className="sample" aria-label="A solved case from the tool" data-reveal ref={sample}>
           <p className="case__db">
             {SAMPLE.db} <span className="case__tag">Solved case</span>
+            <button type="button" className="link-button sample__replay" onClick={replaySample}>
+              Replay the case
+            </button>
           </p>
           <p className="sample__question">{SAMPLE.question}</p>
           <ol className="clues">
@@ -68,9 +84,12 @@ export function Home() {
             </p>
             <p className="case__label">Verdict</p>
             <p className="verdict__answer">{SAMPLE.answer}</p>
-            <pre className="code code--evidence">
-              <code>{SAMPLE.sql}</code>
-            </pre>
+            <Lens>
+              <pre className="code code--evidence">
+                <code>{SAMPLE.sql}</code>
+              </pre>
+            </Lens>
+            <p className="sample__hint">Hold the pointer over the evidence to look closer.</p>
           </div>
         </figure>
       </section>

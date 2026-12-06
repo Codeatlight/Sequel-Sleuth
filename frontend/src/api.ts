@@ -43,6 +43,13 @@ async function getJson<T>(url: string): Promise<T> {
   return response.json() as Promise<T>
 }
 
+/** New questions this visitor has left today. */
+export interface Limits {
+  asks_left: number
+  asks_per_day: number
+}
+
+export const fetchLimits = () => getJson<Limits>('/api/limits')
 export const fetchDatabases = () => getJson<string[]>('/api/databases')
 export const fetchSchema = (dbId: string) => getJson<TableSchema[]>(`/api/databases/${encodeURIComponent(dbId)}/schema`)
 export interface RowsPage {
@@ -85,6 +92,15 @@ export async function uploadFiles(files: File[]): Promise<Upload> {
   const form = new FormData()
   for (const file of files) form.append('files', file)
   const response = await fetch('/api/uploads', { method: 'POST', body: form })
+  if (!response.ok) throw new Error(await detail(response))
+  return response.json() as Promise<Upload>
+}
+
+/** Add CSV and Excel tables to one of the visitor's databases. */
+export async function addTables(id: string, files: File[]): Promise<Upload> {
+  const form = new FormData()
+  for (const file of files) form.append('files', file)
+  const response = await fetch(`/api/uploads/${encodeURIComponent(id)}/tables`, { method: 'POST', body: form })
   if (!response.ok) throw new Error(await detail(response))
   return response.json() as Promise<Upload>
 }
@@ -136,3 +152,6 @@ export async function streamAsk(
     }
   }
 }
+
+/** Visitors' own databases have ids like u_ and 24 hex digits; the preloaded ones never do. */
+export const isUploadId = (id: string) => /^u_[0-9a-f]{24}$/.test(id)
