@@ -204,13 +204,6 @@ def examples() -> list[dict]:
              "status": e["events"][-1].get("status")} for e in load_examples()]
 
 
-@app.get("/api/_whoami")  # temporary: shows the caller only their own address headers
-def whoami(http: Request) -> dict:
-    h = http.headers
-    return {"xff": h.get("x-forwarded-for"), "cf": h.get("cf-connecting-ip"), "true_client": h.get("true-client-ip"),
-            "x_real_ip": h.get("x-real-ip"), "direct": http.client.host if http.client else None, "visitor": _visitor(http)}
-
-
 @app.get("/api/limits")
 def limits(http: Request) -> dict:
     """How many new questions this visitor has left today."""

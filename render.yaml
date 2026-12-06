@@ -9,3 +9,7 @@ services:
     envVars:
       - key: GROQ_API_KEY
         sync: false
+      # Requests pass Cloudflare, then Render's own proxy: the visitor's address is
+      # the third entry from the end of X-Forwarded-For (checked on the live service)
+      - key: TRUSTED_PROXY_HOPS
+        value: "3"

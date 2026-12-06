@@ -178,7 +178,7 @@ The `Dockerfile` does the same in one image: it builds the interface, installs t
 2. Enter `GROQ_API_KEY` when asked. It is stored by Render and never committed.
 3. Render builds the image and redeploys it on every push to `main`.
 
-On the free plan the service sleeps after 15 idle minutes, so the first visit after a quiet spell takes about a minute while it wakes. Uploaded files don't survive a restart, which suits uploads that last an hour anyway.
+On the free plan the service sleeps after 15 idle minutes, so the first visit after a quiet spell takes about a minute while it wakes. Uploaded files don't survive a restart, which suits uploads that last an hour anyway. Requests reach the app through Cloudflare and then Render's proxy, so `render.yaml` sets `TRUSTED_PROXY_HOPS` to 3.
 
 Any host that builds a Dockerfile works the same way; the server listens on the `PORT` the host sets. Each visitor can ask 5 new questions a day (`ASKS_PER_VISITOR_PER_DAY`), and the saved example cases replay without calling the model.
 
